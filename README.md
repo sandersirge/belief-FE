@@ -52,14 +52,6 @@ We use a **feature-branch workflow** to keep development organized and reduce th
 | CI/CD                       | GitLab CI/CD                  |
 | Code quality (optional)     | SonarQube / SonarCloud        |
 
-To run tooling locally:
-
-```bash
-ruff check .
-ruff format .
-mypy .
-pytest --cov
-```
 
 ## CI/CD
 
