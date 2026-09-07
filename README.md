@@ -5,7 +5,7 @@ Frontend service for the BELIEF project (a Reddit-like platform), built with Ang
 ## Tech Stack
 
 - **Language/Framework:** Angular + TypeScript
-- **Repo structure:** Multi-repo — this repository contains the frontend only.
+- **Repo structure:** Multi-repo — this repository contains the Frontend only.
   - Backend: `belief-BE`
   - Infra (Kubernetes): TBA
 
