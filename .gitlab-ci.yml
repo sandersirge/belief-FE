@@ -12,7 +12,7 @@ stages:
   - test
 
 default:
-  image: node:24.2
+  image: node:24.15
   before_script:
     - npm ci
 
@@ -33,6 +33,7 @@ test:
 
 sast:
   stage: test
+  before_script: []
 
 include:
   - template: Security/SAST.gitlab-ci.yml
