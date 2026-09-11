@@ -9,12 +9,20 @@
 stages:
   - build
   - lint
+  - type-check
   - test
+  - e2e
+  - docker
+  - deploy
+  - smoke
 
 default:
   image: node:24.15
   before_script:
     - npm ci
+
+include:
+  - template: Security/SAST.gitlab-ci.yml
 
 build:
   stage: build
@@ -25,15 +33,76 @@ lint:
   stage: lint
   script:
     - npm run lint
+    - npm run format:check
 
-test:
+type-check:
+  stage: type-check
+  script:
+    - npm run typecheck
+
+unit-tests:
   stage: test
   script:
-    - npm run test:ci
+    - npm run test:coverage
+  coverage: '/^Statements\s*:\s*(\d+(?:\.\d+)?%)/'
+  artifacts:
+    when: always
+    paths:
+      - coverage/
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/FE/cobertura-coverage.xml
 
 sast:
   stage: test
   before_script: []
 
-include:
-  - template: Security/SAST.gitlab-ci.yml
+e2e-tests:
+  stage: e2e
+  image: mcr.microsoft.com/playwright:v1.63.0-noble
+  script:
+    - npx playwright test
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - playwright-report/
+      - test-results/
+
+# --- Placeholder jobs below: they currently just echo a TODO message and run
+# --- automatically on every pipeline so the reserved stages are visible. Once
+# --- a Dockerfile and the target environment exist, replace each echo with the
+# --- real script AND add a `rules` block that limits the job appropriately
+# --- (e.g. `main` only, or `when: manual`) instead of letting it run
+# --- unconditionally on every pipeline.
+build-app-image:
+  stage: docker
+  image: docker:27
+  before_script: []
+  script:
+    - 'echo "TODO: build and push the frontend image once a Dockerfile exists. Rule must be updated once this job is actually implemented."'
+    # - docker build -t $CI_REGISTRY_IMAGE/fe:$CI_COMMIT_SHORT_SHA .
+    # - docker push $CI_REGISTRY_IMAGE/fe:$CI_COMMIT_SHORT_SHA
+
+deploy:
+  stage: deploy
+  image: node:24.15
+  before_script: []
+  script:
+    - 'echo "TODO: deploy the built frontend to the target environment. Rule must be updated once this job is actually implemented."'
+    # - kubectl apply -f infra/ (or equivalent, once infra is defined)
+
+smoke-tests:
+  stage: smoke
+  image: mcr.microsoft.com/playwright:v1.63.0-noble
+  before_script: []
+  script:
+    - 'echo "TODO: run the @smoke suite against the deployed environment once deploy is real. Rule must be updated once this job is actually implemented."'
+    # - npm ci
+    # - E2E_BASE_URL="$CI_ENVIRONMENT_URL" npx playwright test --grep @smoke
+  # artifacts:
+  #   when: always
+  #   expire_in: 1 week
+  #   paths:
+  #     - playwright-report/
