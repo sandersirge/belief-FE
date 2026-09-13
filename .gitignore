@@ -29,11 +29,17 @@ yarn-error.log
 !.vscode/mcp.json
 .history/*
 
+# Test and coverage output
+/coverage
+/playwright-report
+/test-results
+/blob-report
+/playwright/.cache
+
 # Miscellaneous
 /.angular/cache
 .sass-cache/
 /connect.lock
-/coverage
 /libpeerconnection.log
 testem.log
 /typings
@@ -42,3 +48,4 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+node_modules

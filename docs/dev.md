@@ -1,0 +1,360 @@
+# BELIEF Frontend Development Guide
+
+## Prerequisites
+
+- Node.js 22 or newer (CI runs Node 24.15)
+- npm 12 (pinned via the `packageManager` field in `../package.json`)
+- Git
+- A terminal such as PowerShell, cmd, or bash
+
+## Clone and set up
+
+```powershell
+cd C:\path\to\workspace
+
+git clone <repo-url>
+
+cd FE
+
+npm install
+
+npx playwright install chromium
+```
+
+Run these PowerShell commands from the repository root. `npm install` installs application and
+development dependencies and, through the `prepare` script, enables the local Git hooks — no separate
+hook installation step is needed. `npx playwright install chromium` downloads the browser binary used
+by end-to-end tests; it is required once per machine, not once per clone.
+
+In CI, use `npm ci` instead of `npm install` so the exact versions in `../package-lock.json` are
+installed.
+
+## Run the application
+
+Start the development server with hot reload:
+
+```powershell
+npm start
+```
+
+Then open:
+
+```text
+http://localhost:4200
+```
+
+The page reloads automatically whenever a source file changes. You should see a heading reading
+`Hello, FE`.
+
+To build the production bundle into `dist/`:
+
+```powershell
+npm run build
+```
+
+To rebuild continuously in development mode without serving:
+
+```powershell
+npm run watch
+```
+
+## Tooling status
+
+The following tooling is currently present and usable in local development:
+
+| Tool                | Status                                                                             | Local usage                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Angular CLI         | Pinned in `../package.json`                                                        | `npm start`, `npm run build`, `npx ng generate component <name>`                     |
+| Vitest              | Runner for `@angular/build:unit-test`; config in `../angular.json`                 | `npm test`, `npm run test:ci`                                                        |
+| Istanbul coverage   | `@vitest/coverage-istanbul`; thresholds in `../angular.json`                       | `npm run test:coverage`                                                              |
+| Playwright          | Pinned in `../package.json`; config in `../playwright.config.ts`                   | `npm run e2e`, `npm run e2e:ui`, `npm run smoke`                                     |
+| ESLint              | Config in `../eslint.config.mjs` (`angular-eslint` TS + template rules)            | `npm run lint`, `npm run lint:fix`                                                   |
+| Prettier            | Config in `../.prettierrc`, ignores in `../.prettierignore`                        | `npm run format`, `npm run format:check`                                             |
+| TypeScript compiler | Configs in `../tsconfig.app.json`, `../tsconfig.spec.json`, `../tsconfig.e2e.json` | `npm run typecheck`                                                                  |
+| Husky + lint-staged | Hook in `../.husky/pre-commit`, config in `../package.json`                        | Runs automatically on `git commit`; `npx lint-staged` to run manually                |
+| GitLab CI/CD        | Configured in `../.gitlab-ci.yml`                                                  | CI runs build, lint/format, type-check, unit tests with coverage, and Playwright e2e |
+
+## Run tests
+
+Run unit tests in watch mode (the default while developing):
+
+```powershell
+npm test
+```
+
+Run unit tests once and exit — the mode used by CI:
+
+```powershell
+npm run test:ci
+```
+
+Unit tests live beside the code they test as `src/**/*.spec.ts`, run in a jsdom environment, and use
+the Jasmine-style `describe` / `it` / `expect` API together with Angular's `TestBed`.
+
+## Run code coverage
+
+```powershell
+npm run test:coverage
+```
+
+Open `coverage\FE\index.html` in your browser for the HTML report. `coverage/FE/cobertura-coverage.xml`
+is the Cobertura report used by GitLab. Coverage output is ignored by Git.
+
+Coverage measures application code (`src/**/*.ts`), excluding spec files, type declarations, and
+`src/main.ts`, as configured on the `test` target in `../angular.json`. The project enforces a
+**90% minimum** for statements, branches, functions, and lines; `npm run test:coverage` fails if
+coverage drops below that.
+
+## Run end-to-end tests
+
+```powershell
+npm run e2e
+```
+
+Playwright starts the development server itself (`npm start -- --port 4200`), waits for
+`http://localhost:4200`, runs the specs in `e2e/`, and shuts the server down afterwards. If a dev
+server is already running locally, it is reused.
+
+To debug interactively in the Playwright UI:
+
+```powershell
+npm run e2e:ui
+```
+
+To point the suite at an already-running application elsewhere, set `E2E_BASE_URL`. When this
+variable is set, Playwright does **not** start a local dev server and tests run against the supplied
+URL instead:
+
+```powershell
+$env:E2E_BASE_URL = "http://localhost:4300"
+npm run e2e
+```
+
+If Playwright reports a missing browser, install it:
+
+```powershell
+npx playwright install chromium
+```
+
+## Run smoke tests
+
+```powershell
+npm run smoke
+```
+
+The smoke suite is the `@smoke`-tagged subset of the Playwright specs (`e2e/smoke.spec.ts`). It is a
+small, fast, read-only sanity check that a running instance of the application came up correctly: the
+shell is served, the root component is attached, and the page renders without console errors. It is
+also included in the normal `npm run e2e` run.
+
+To smoke-test a deployed environment rather than a local dev server, point it at that URL — no local
+server is started:
+
+```powershell
+$env:E2E_BASE_URL = "https://<deployed-frontend-url>"
+npm run smoke
+```
+
+This is the initial smoke configuration. It is intended to grow as the application does — backend
+reachability, authentication, and one critical journey per feature area are the natural next
+additions once those features exist. Keep the suite small and fast: it must stay usable as a
+post-deploy gate.
+
+## Run linting
+
+```powershell
+npm run lint
+```
+
+This lints TypeScript with `typescript-eslint` and `angular-eslint`, and lints HTML templates with
+the `angular-eslint` template rules, including the accessibility rule set. To apply the fixes ESLint
+can make automatically:
+
+```powershell
+npm run lint:fix
+```
+
+## Run formatting
+
+Apply formatting:
+
+```powershell
+npm run format
+```
+
+Check formatting without changing files (the command used in CI):
+
+```powershell
+npm run format:check
+```
+
+Formatting preferences are configured in `../.prettierrc`, and `../.prettierignore` keeps generated
+output out of scope. `eslint-config-prettier` is enabled so ESLint never reports formatting conflicts
+against Prettier.
+
+## Run type checks
+
+```powershell
+npm run typecheck
+```
+
+This type checks the application (`../tsconfig.app.json`), the unit tests
+(`../tsconfig.spec.json`), and the Playwright suite (`../tsconfig.e2e.json`) without emitting output.
+
+## Run pre-commit checks
+
+Hooks are installed automatically by `npm install` through the `prepare` script. To install them
+manually:
+
+```powershell
+npx husky
+```
+
+To run the staged-file checks by hand:
+
+```powershell
+npx lint-staged
+```
+
+Once installed, Git runs `lint-staged` before each commit: ESLint with `--fix` followed by Prettier
+on staged `.ts`, `.js`, and `.mjs` files, and Prettier on staged `.html`, `.scss`, `.css`, `.json`,
+`.md`, `.yml`, and `.yaml` files. Unit tests, coverage, and type checks run separately and in CI.
+
+If the formatter or ESLint changes files, review and stage those changes, then retry the commit. Lint
+errors that cannot be fixed automatically must be resolved before committing. After changing
+dependencies, rerun `npm install`.
+
+## GitLab CI/CD
+
+`../.gitlab-ci.yml` runs on a GitLab runner using the `node:24.15` image and `npm ci`:
+
+- `build` — `npm run build`
+- `lint` — `npm run lint` followed by `npm run format:check`
+- `type-check` — `npm run typecheck`
+- `test` — `unit-tests` runs `npm run test:coverage` (the 90% gate applies here), publishes the
+  `coverage/` directory as an artifact, and feeds the Cobertura report to GitLab for coverage
+  annotations; `sast` runs GitLab's built-in SAST analyzer
+- `e2e` — `e2e-tests` runs Playwright in the official
+  `mcr.microsoft.com/playwright:v1.63.0-noble` image (which ships the browser binaries) and uploads
+  `playwright-report/` and `test-results/` as artifacts for one week. This run includes the
+  `@smoke`-tagged specs, since they are part of the same suite.
+
+The smoke suite does not yet run against a real environment. Its real home is _after_ a deployment,
+running against the deployed URL with `E2E_BASE_URL` set — and the `deploy` stage is still a
+placeholder (see below). A `smoke` stage is already reserved in the pipeline with a `smoke-tests`
+placeholder job; its commented-out script shows the intended command
+(`E2E_BASE_URL="$CI_ENVIRONMENT_URL" npx playwright test --grep @smoke`), which becomes real once
+`deploy` publishes an environment.
+
+Every one of these commands can be run locally as documented above.
+
+When upgrading the `@playwright/test` dependency, bump the `mcr.microsoft.com/playwright:v<version>-noble`
+image tag in `../.gitlab-ci.yml` to the matching version — Playwright requires the client and the
+browser image to agree.
+
+### Docker, deploy, and smoke stages (placeholders, run automatically for now)
+
+The pipeline also defines `docker`, `deploy`, and `smoke` stages with jobs (`build-app-image`,
+`deploy`, `smoke-tests`). They currently have no `rules` restriction, so they run automatically on
+every pipeline — but each one only executes an `echo "TODO: ..."` line, not a real build, deploy, or
+smoke run. They exist to reserve the pipeline shape for a future container build, deployment, and
+post-deploy sanity check, not as a working implementation yet.
+
+Before any of these can do real work, they still need real design work, including:
+
+- a `Dockerfile` that builds the production bundle and serves it from a static web server
+- a working Docker build mechanism in CI (e.g. a `docker:27-dind` service, or switching to
+  Kaniko/Buildah)
+- a deployment target and credentials for the `deploy` job (ideally via GitLab's Kubernetes agent
+  integration rather than a raw kubeconfig secret)
+- a GitLab `environment:` block for deployment tracking, and `rules:` restricting these jobs
+  appropriately (e.g. to `main`, with `deploy` likely becoming manual) once real scripts replace the
+  echo placeholders
+- a decision on how the runtime backend URL is injected, since a static frontend bundle is built once
+  but may be deployed to several environments
+- a GitLab `environment:url` on the `deploy` job so `smoke-tests` can read `$CI_ENVIRONMENT_URL`, and
+  a decision on what a failing smoke run should do (block the pipeline, or trigger a rollback)
+
+Treat the current jobs as reserved, running placeholders, not a template to fill in as-is — the job
+bodies **and** their (currently absent) `rules` must both be revisited once there's a real Dockerfile
+and environment to target.
+
+## Development workflow
+
+This repo follows a **trunk-based workflow** (see [../README.md](../README.md#branching--merge-strategy)
+for the policy, including branch naming, commit message, and merge request title conventions). Steps
+to follow day-to-day:
+
+1. Pull the latest changes from `main`.
+2. Create a single short-lived feature branch from `main`, named `feature-Belief-FE-...` or
+   `fix-Belief-FE-...`.
+3. Make code changes locally, committing with messages starting `Belief: ...`.
+4. Run formatting, linting, type checks, unit tests with coverage, and the end-to-end suite before
+   committing.
+5. Push the branch and open a merge request titled `Belief (FE): ...` the same day, aiming to merge
+   within one day of creating the branch.
+
+## Troubleshooting
+
+### Command not found or a dependency is missing
+
+Make sure dependencies are installed for the current checkout:
+
+```powershell
+node --version
+npm --version
+npm ls --depth=0
+```
+
+If the dependency tree is inconsistent, reinstall from the lockfile:
+
+```powershell
+npm ci
+```
+
+### The dev server starts but the page does not load
+
+Check that the application is listening on the expected port and that nothing else occupies 4200:
+
+```powershell
+npm start -- --port 4300
+```
+
+### End-to-end tests time out waiting for the server
+
+Playwright waits up to two minutes for `http://localhost:4200`. Start the server manually in a second
+terminal and confirm it responds, then rerun the suite — the config reuses an existing local server:
+
+```powershell
+npm start
+curl http://localhost:4200
+```
+
+### Commit is rejected by the pre-commit hook
+
+The hook runs ESLint and Prettier on staged files. Inspect what changed, stage the fixes, and commit
+again:
+
+```powershell
+git status
+npx lint-staged
+```
+
+### Coverage fails the 90% threshold
+
+Run the report and open the HTML output to find the uncovered lines:
+
+```powershell
+npm run test:coverage
+start coverage\FE\index.html
+```
+
+Add the missing unit tests rather than lowering the threshold in `../angular.json`.
+
+### Stale build or test behavior
+
+Clear the Angular build cache:
+
+```powershell
+Remove-Item -Recurse -Force .angular\cache
+```
