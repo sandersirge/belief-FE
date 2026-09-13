@@ -1,0 +1,12 @@
+# Build and tooling output
+dist
+coverage
+playwright-report
+test-results
+blob-report
+.angular
+node_modules
+package-lock.json
+
+# Generated assets
+public/favicon.ico

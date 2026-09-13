@@ -1,137 +1,153 @@
 # BELIEF — Frontend (FE)
 
-Frontend service for the BELIEF project (a Reddit-like platform), built with Angular + TypeScript.
+Frontend application for the BELIEF project (a Reddit-like platform), built with Angular and
+TypeScript.
 
 ## Tech Stack
 
-- **Language/Framework:** Angular + TypeScript
-- **Repo structure:** Multi-repo — this repository contains the Frontend only.
+- **Language/Framework:** Angular 22 + TypeScript 6
+- **Architecture:** Single-page application built from standalone components with signal-based state
+  and lazily loaded feature routes — see [design.md](docs/design.md) for details.
+- **Repo structure:** Multi-repo — this repository contains the frontend only.
   - Backend: `belief-BE`
   - Infra (Kubernetes): TBA
 
 ## Local Environment
 
-- **IDE:** VSCode / WebStorm
+- **IDE:** WebStorm / VSCode
 
 ### Getting Started
 
-> This is a scaffold — the goal at this stage is to have a minimal app that runs locally without errors
+This is a scaffold — the goal at this stage is to have a minimal app that runs locally without
+errors.
+
+```powershell
+# Install application and development dependencies (also enables local Git hooks)
+npm install
+
+# Install the browser used by end-to-end tests (once per machine)
+npx playwright install chromium
+
+# Run the app locally
+npm start
+```
+
+The app will be running at `http://localhost:4200`. Check it's working by opening:
+
+```
+http://localhost:4200
+```
+
+You should see a heading reading `Hello, FE`.
+
+## Documentation
+
+Documentation is split by purpose:
+
+| File                        | Purpose                                                                                                                                                                                                 |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [README.md](README.md)      | Project overview, quick start, branching workflow, tooling summary, and current status.                                                                                                                 |
+| [design.md](docs/design.md) | Frontend scope and architecture, component and state conventions, folder structure, routing, testing strategy, accessibility requirements, stack versions, and future extension points.                 |
+| [dev.md](docs/dev.md)       | Step-by-step clone and environment setup, running with hot reload, browser access, unit tests, coverage, end-to-end tests, linting, formatting, type checks, pre-commit hooks, CI, and troubleshooting. |
+
+Start with `docs/dev.md` when setting up a local environment, and `docs/design.md` when learning how
+the frontend is structured.
+
+## AI Usage
+
+AI tools were used to help scaffold the initial frontend tooling and generate starter documentation.
+Final code and documentation are reviewed and kept under human control before being merged.
 
 ## Branching & Merge Strategy
 
-We use a **feature-branch workflow** to keep development organized and reduce the risk of unstable code reaching `main`.
+We use a **trunk-based workflow**: only **one feature branch is active at a time**, and it must
+**live for at most one day** before merging back into `main`. This keeps `main` always deployable and
+avoids long-lived branches drifting out of sync.
 
 - `main` always contains the latest stable, working version of the application.
-- Each ticket/feature is developed on its own branch, created from `main`.
-- Branch naming follows the ticket/feature it implements:
-  - `feature/user-registration`
-  - `feature/create-post`
-  - `fix/comment-validation`
+- One short-lived branch is created from `main` per ticket/feature at a time.
+- Branch naming follows `feature-Belief-FE-{description}` or `fix-Belief-FE-{description}`:
+  - `feature-Belief-FE-user-registration`
+  - `feature-Belief-FE-create-post`
+  - `fix-Belief-FE-comment-validation`
+- Commit messages start with `Belief: {description of changes made}`, e.g.
+  `Belief: add post list component`.
+- Merge request titles start with the repo the change belongs to, followed by the task description:
+  `Belief (FE): {task description}` for this frontend repo (`Belief (BE): {task description}` for the
+  backend repo, etc.).
 - A developer works on their ticket exclusively within its branch and commits there.
-- Once a ticket is fully implemented and tested, the developer opens a **Pull Request (PR)** targeting `main`.
-- Another team member reviews the PR. Requested changes are addressed before merging.
-- Once the PR is approved and passes CI, it is merged into `main`.
-- The feature branch is deleted after merging.
-- Branches are regularly rebased/updated from `main` on longer-running tickets to minimize conflicts.
+- The branch is merged into `main` the same day it's created, via a **Pull Request (PR)** reviewed by
+  another team member.
+- Once the PR is approved and passes CI, it is merged into `main` and the branch is deleted.
+- If a change can't fit in a day, it is split into smaller merge-ready increments rather than
+  extending the branch's lifetime.
+- `main` is protected in GitLab (no direct pushes; all changes go through a merge request).
+- At least one team member's review is required before merging, as a team convention — the GitLab
+  tier in use doesn't support enforcing mandatory approvals technically.
+- Merge requests must have a passing pipeline before merging (enforced via GitLab's "Pipelines must
+  succeed" merge request setting).
 
 **Basic workflow:**
-`main → create ticket branch → develop & test → Pull Request → code review → merge into main → delete branch`
+`main → create one short-lived branch (feature-Belief-FE-... / fix-Belief-FE-...) → develop & commit (Belief: ...) → Pull Request (Belief (FE): ...) same day → code review → merge into main → delete branch`
+
+Day-to-day execution steps (pull, branch, commit, push, merge) are documented in
+[dev.md](docs/dev.md).
 
 ## Code Quality & Tooling
-> Tools we are planning to use in the BE of the project
 
-| Area                         | Tool                                |
-|------------------------------|-------------------------------------|
-| Unit testing                 | `Jasmine + Karma`                   |
-| E2E testing                  | `Playwright`                        |
-| Linting                      | `ESLint`                            |
-| Formatting                   | `Prettier`                          |
-| Type checking                | `TypeScript compiler`               |
-| Code coverage                | `Istanbul / Angular coverage`       |
-| Dependency/security scanning | GitLab (built-in)                   |
-| Pre-commit checks            | `Husky / lint-staged` or `pre-commit` |
-| CI/CD                        | GitLab CI/CD                        |
-| Code quality (optional)      | SonarQube / SonarCloud              |
+> Tools currently in use for the frontend, unless marked optional. Local commands are in
+> [dev.md](docs/dev.md).
 
+| Area                         | Tool                                  |
+| ---------------------------- | ------------------------------------- |
+| Unit testing                 | `Vitest` (Angular CLI test builder)   |
+| E2E testing                  | `Playwright`                          |
+| Smoke testing                | `Playwright` (`@smoke`-tagged subset) |
+| Linting                      | `ESLint` + `angular-eslint`           |
+| Formatting                   | `Prettier`                            |
+| Type checking                | `TypeScript compiler`                 |
+| Code coverage                | `Istanbul` (Angular coverage)         |
+| Dependency/security scanning | GitLab (built-in)                     |
+| Pre-commit checks            | `Husky` + `lint-staged`               |
+| CI/CD                        | GitLab CI/CD                          |
+| Code quality (optional)      | SonarQube / SonarCloud                |
 
 ## CI/CD
 
 - Pipeline is defined in `.gitlab-ci.yml`.
 - Runs automatically on every push to `main`.
-- Current stage(s): 
+- Active stage(s): `build`, `lint`, `type-check`, `test`, `e2e`
+- CI builds the production bundle, enforces ESLint and a non-mutating Prettier check, runs the
+  TypeScript compiler, publishes Istanbul coverage reports (90% minimum, see
+  [design.md](docs/design.md)), and runs the Playwright end-to-end suite (which includes the
+  `@smoke` subset).
+- `docker`, `deploy`, and `smoke` stages are defined as **placeholders** that run automatically on
+  every pipeline but currently only `echo` a TODO message (no real build/deploy/smoke run yet). See
+  [dev.md](docs/dev.md#gitlab-cicd) for what's still needed before they do real work.
 
 ## Development Workflow
 
 1. Pull the latest `main`.
-2. Create a new branch for your ticket.
+2. Create a single short-lived branch for your ticket.
 3. Develop and test locally.
-4. Push your branch — this triggers the CI pipeline.
-5. Open a Merge Request into `main`.
-6. Address review feedback.
-7. Merge once approved and CI passes; delete the branch.
+4. Run formatting, linting, type checks, unit tests with coverage, and the end-to-end suite.
+5. Push your branch — this triggers the CI pipeline.
+6. Open a Merge Request into `main` the same day.
+7. Address review feedback.
+8. Merge once approved and CI passes; delete the branch.
 
-## Documentation
+## Current Status
 
-- `README.md` — this file (setup & workflow overview)
-- *Technical design document — TBD*
-- *Development document (local run/test instructions) — TBD*
-
-# FE
-
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.1.7.
-
-## Development server
-
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+- [x] Scaffold running locally (`npm start` serves the app on `http://localhost:4200`)
+- [x] Dependencies pinned in `package.json` / `package-lock.json`
+- [x] Linting (ESLint + `angular-eslint`, including template accessibility rules) set up
+- [x] Formatting (Prettier) — local commands and CI check
+- [x] Type checking (TypeScript compiler) — app, unit test, and e2e configs
+- [x] Unit testing (Vitest via the Angular CLI test builder) set up
+- [x] Code coverage (Istanbul) — 90% threshold enforced locally and in CI
+- [x] E2E testing (Playwright) — smoke suite running locally and in CI
+- [x] Smoke testing (Playwright `@smoke` subset) — initial configuration in place, expands as the application grows
+- [x] Dependency/security scanning (GitLab SAST) — enabled
+- [x] Pre-commit checks — Husky + lint-staged (installed automatically by `npm install`)
+- [x] CI/CD pipeline (`build`, `lint`, `type-check`, `test`, `e2e` stages) — set up
+- [ ] SonarQube / SonarCloud — optional, not set up
