@@ -1,0 +1,11 @@
+<form [formGroup]="postForm" (ngSubmit)="onSubmit()">
+  <div>
+    <label for="content">What's on your mind?</label>
+    <textarea id="content" formControlName="content"></textarea>
+  </div>
+  <div>
+    <label for="author">Name (optional)</label>
+    <input id="author" type="text" formControlName="author" />
+  </div>
+  <button type="submit">Post</button>
+</form>
