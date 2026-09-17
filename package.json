@@ -17,6 +17,9 @@
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
     "smoke": "playwright test --grep @smoke",
+    "docs": "compodoc -p tsconfig.doc.json -d documentation --hideGenerator",
+    "docs:serve": "compodoc -p tsconfig.doc.json -d documentation --hideGenerator -s -o",
+    "docs:coverage": "compodoc -p tsconfig.doc.json -d documentation --hideGenerator --coverageTest 90",
     "prepare": "husky"
   },
   "private": true,
@@ -44,6 +47,7 @@
     "@angular/build": "^22.1.7",
     "@angular/cli": "^22.1.7",
     "@angular/compiler-cli": "^22.1.0",
+    "@compodoc/compodoc": "^2.0.0",
     "@eslint/js": "^9.35.0",
     "@playwright/test": "^1.63.0",
     "@types/node": "^22.20.2",

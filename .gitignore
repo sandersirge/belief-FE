@@ -36,6 +36,9 @@ yarn-error.log
 /blob-report
 /playwright/.cache
 
+# Generated API documentation (Compodoc)
+/documentation
+
 # Miscellaneous
 /.angular/cache
 .sass-cache/

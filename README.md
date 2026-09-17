@@ -38,25 +38,61 @@ The app will be running at `http://localhost:4200`. Check it's working by openin
 http://localhost:4200
 ```
 
-You should see a heading reading `Hello, FE`.
+You should see a heading reading `Hello, FE` and a form for writing a post. Submitting one adds it
+to the feed, where it can be upvoted or downvoted.
+
+This frontend consumes the backend's posts API (`belief-BE`) — see
+[design.md](docs/design.md#api-endpoints) for the endpoint list and the current integration status.
+
+To browse the generated API reference for this codebase (components, services, interfaces, routes),
+start the documentation web server:
+
+```powershell
+npm run docs:serve
+```
+
+and open `http://127.0.0.1:8080`.
 
 ## Documentation
 
 Documentation is split by purpose:
 
-| File                        | Purpose                                                                                                                                                                                                 |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [README.md](README.md)      | Project overview, quick start, branching workflow, tooling summary, and current status.                                                                                                                 |
-| [design.md](docs/design.md) | Frontend scope and architecture, component and state conventions, folder structure, routing, testing strategy, accessibility requirements, stack versions, and future extension points.                 |
-| [dev.md](docs/dev.md)       | Step-by-step clone and environment setup, running with hot reload, browser access, unit tests, coverage, end-to-end tests, linting, formatting, type checks, pre-commit hooks, CI, and troubleshooting. |
+| File                        | Purpose                                                                                                                                                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [README.md](README.md)      | Project overview, quick start, branching workflow, tooling summary, and current status.                                                                                                                                        |
+| [design.md](docs/design.md) | Frontend scope and architecture, component and state conventions, folder structure, routing, API endpoints, important function signatures, testing strategy, accessibility requirements, stack versions, and extension points. |
+| [dev.md](docs/dev.md)       | Step-by-step clone and environment setup, running with hot reload, browser access, generated API docs, unit tests, coverage, end-to-end tests, linting, formatting, type checks, pre-commit hooks, CI, and troubleshooting.    |
 
 Start with `docs/dev.md` when setting up a local environment, and `docs/design.md` when learning how
 the frontend is structured.
 
 ## AI Usage
 
-AI tools were used to help scaffold the initial frontend tooling and generate starter documentation.
-Final code and documentation are reviewed and kept under human control before being merged.
+AI (Claude) was used throughout this repository. Its use was as follows:
+
+**Written primarily by AI (then reviewed, run, and verified by the developer):**
+
+- The initial Angular scaffold and the `package.json` / `package-lock.json` dependency pins.
+- The posts feature — `src/app/features/posts/` (`post.model.ts`, `posts.service.ts`, `post-list.ts`,
+  `post-item.ts`, `new-post-form.ts`) — and its unit tests.
+- The application shell and composition root: `app.ts`, `app.html`, `app.config.ts`, `app.routes.ts`.
+- The Playwright end-to-end and `@smoke` suites (`e2e/`) and their configuration.
+- Tooling configuration: `eslint.config.mjs`, `.prettierrc`, coverage thresholds in `angular.json`,
+  `tsconfig.e2e.json`, `tsconfig.doc.json`, `.husky/pre-commit`, lint-staged config, and
+  `.gitlab-ci.yml`.
+- This documentation set (`README.md`, [design.md](docs/design.md), [dev.md](docs/dev.md)) and the
+  TSDoc comments in the source files.
+
+**Where AI assisted rather than authored:**
+
+- Architecture decisions (single-page application vs micro-frontends, signal state vs a store
+  library, Vitest as the unit test runner) — AI presented trade-offs; the developer chose.
+- Debugging dependency-resolution, coverage-threshold, and CI pipeline failures.
+- Reviewing the docs for gaps and inconsistencies against project requirements.
+
+**Human responsibility:** every command in these documents was executed locally by the developer, and
+all tests, linting, type checks, and the running application were verified before anything was
+committed. AI output is not treated as project truth until reviewed.
 
 ## Branching & Merge Strategy
 
@@ -109,6 +145,7 @@ Day-to-day execution steps (pull, branch, commit, push, merge) are documented in
 | Code coverage                | `Istanbul` (Angular coverage)         |
 | Dependency/security scanning | GitLab (built-in)                     |
 | Pre-commit checks            | `Husky` + `lint-staged`               |
+| API documentation            | `Compodoc` (TSDoc)                    |
 | CI/CD                        | GitLab CI/CD                          |
 | Code quality (optional)      | SonarQube / SonarCloud                |
 
@@ -149,5 +186,7 @@ Day-to-day execution steps (pull, branch, commit, push, merge) are documented in
 - [x] Smoke testing (Playwright `@smoke` subset) — initial configuration in place, expands as the application grows
 - [x] Dependency/security scanning (GitLab SAST) — enabled
 - [x] Pre-commit checks — Husky + lint-staged (installed automatically by `npm install`)
+- [x] API documentation (Compodoc + TSDoc) — `npm run docs:serve`
 - [x] CI/CD pipeline (`build`, `lint`, `type-check`, `test`, `e2e` stages) — set up
+- [ ] Backend API integration — `PostsService` still holds posts client-side
 - [ ] SonarQube / SonarCloud — optional, not set up

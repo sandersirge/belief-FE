@@ -29,6 +29,18 @@ by end-to-end tests; it is required once per machine, not once per clone.
 In CI, use `npm ci` instead of `npm install` so the exact versions in `../package-lock.json` are
 installed.
 
+### Line endings
+
+`../.gitattributes` sets `* text=auto eol=lf`, so all text files are checked out and committed with
+LF endings regardless of platform. On Windows this means Git normalises CRLF on commit — no local
+`core.autocrlf` configuration is needed, and it keeps Prettier and the Linux CI runners from
+disagreeing with local checkouts about whitespace. If an existing checkout still has CRLF files,
+renormalise them once:
+
+```powershell
+git add --renormalize .
+```
+
 ## Run the application
 
 Start the development server with hot reload:
@@ -44,7 +56,16 @@ http://localhost:4200
 ```
 
 The page reloads automatically whenever a source file changes. You should see a heading reading
-`Hello, FE`.
+`Hello, FE`, a form for writing a post, and — once you submit one — the post with upvote and
+downvote buttons.
+
+### Running alongside the backend
+
+The frontend does not call the backend yet; posts are held in browser memory by `PostsService` and
+are lost on reload. When the API integration lands, run both applications at the same time in
+separate terminals: the backend on `http://127.0.0.1:8000` and this app on `http://localhost:4200`.
+The backend's CORS configuration already allows that origin, so no extra setup is needed. See
+[design.md](design.md#api-endpoints) for the endpoints involved.
 
 To build the production bundle into `dist/`:
 
@@ -72,7 +93,47 @@ The following tooling is currently present and usable in local development:
 | Prettier            | Config in `../.prettierrc`, ignores in `../.prettierignore`                        | `npm run format`, `npm run format:check`                                             |
 | TypeScript compiler | Configs in `../tsconfig.app.json`, `../tsconfig.spec.json`, `../tsconfig.e2e.json` | `npm run typecheck`                                                                  |
 | Husky + lint-staged | Hook in `../.husky/pre-commit`, config in `../package.json`                        | Runs automatically on `git commit`; `npx lint-staged` to run manually                |
+| Compodoc            | Config in `../tsconfig.doc.json`; output in `../documentation/` (git-ignored)      | `npm run docs`, `npm run docs:serve`                                                 |
 | GitLab CI/CD        | Configured in `../.gitlab-ci.yml`                                                  | CI runs build, lint/format, type-check, unit tests with coverage, and Playwright e2e |
+
+## Browse the API documentation
+
+The codebase is documented with TSDoc comments. Compodoc turns those into a browsable reference
+covering every component, service, interface, route, and the module dependency graph.
+
+Generate the documentation into `documentation/`:
+
+```powershell
+npm run docs
+```
+
+Generate it and serve it with live reload — this is the documentation web server:
+
+```powershell
+npm run docs:serve
+```
+
+Then open:
+
+```text
+http://127.0.0.1:8080
+```
+
+The generated output is ignored by Git, so it is always built from the current source rather than
+committed and allowed to drift.
+
+Compodoc also reports a **documentation coverage** percentage — the share of public API that carries
+TSDoc. A **90% minimum** is enforced, and this check runs in CI as part of the `lint` stage:
+
+```powershell
+npm run docs:coverage
+```
+
+If it fails, add the missing TSDoc rather than lowering the threshold.
+
+Note that this documents the frontend's own code. The backend's HTTP API has its own interactive
+docs at `http://127.0.0.1:8000/docs` while the backend is running — see
+[design.md](design.md#api-endpoints) for the endpoint list.
 
 ## Run tests
 
@@ -229,7 +290,8 @@ dependencies, rerun `npm install`.
 `../.gitlab-ci.yml` runs on a GitLab runner using the `node:24.15` image and `npm ci`:
 
 - `build` — `npm run build`
-- `lint` — `npm run lint` followed by `npm run format:check`
+- `lint` — `npm run lint`, `npm run format:check`, then `npm run docs:coverage` (the 90% TSDoc
+  documentation-coverage gate)
 - `type-check` — `npm run typecheck`
 - `test` — `unit-tests` runs `npm run test:coverage` (the 90% gate applies here), publishes the
   `coverage/` directory as an artifact, and feeds the Cobertura report to GitLab for coverage

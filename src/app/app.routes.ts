@@ -1,3 +1,16 @@
 import { Routes } from '@angular/router';
 
-export const routes: Routes = [];
+/**
+ * Top-level route table.
+ *
+ * Feature routes are loaded lazily with `loadComponent` / `loadChildren` so the
+ * initial bundle stays within the production budgets set in `angular.json`.
+ * Importing a feature eagerly here is not an acceptable shortcut.
+ */
+export const routes: Routes = [
+  {
+    // Landing route: the posts feed is the application's home screen.
+    path: '',
+    loadComponent: () => import('./features/posts/post-list').then((m) => m.PostList),
+  },
+];
