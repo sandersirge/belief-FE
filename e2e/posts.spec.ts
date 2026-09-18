@@ -1,0 +1,191 @@
+import { expect, type Page, test } from '@playwright/test';
+
+/**
+ * Feature-level e2e coverage for the posts feature (`src/application/context/posts/`).
+ *
+ * The dev server (`npm start`) is configured to call the backend at
+ * `http://127.0.0.1:8000` (see `src/environments/environment.development.ts`), but these
+ * tests must run in CI without a real backend instance. Every test therefore intercepts
+ * that origin with `page.route` and serves fixture responses, so the suite is deterministic
+ * and independent of `../../BE` being up. This mirrors how the backend's own integration
+ * tests stub external collaborators rather than relying on a live dependency.
+ */
+
+const BACKEND_ORIGIN = 'http://127.0.0.1:8000';
+
+interface PostFixture {
+  id: number;
+  content: string;
+  author: string;
+  upvotes: number;
+  downvotes: number;
+}
+
+/** Intercepts `GET {BACKEND_ORIGIN}/posts` and returns `posts` as the JSON body. */
+async function mockGetPosts(page: Page, posts: PostFixture[]): Promise<void> {
+  await page.route(`${BACKEND_ORIGIN}/posts`, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({ json: posts });
+  });
+}
+
+/** Intercepts `GET {BACKEND_ORIGIN}/posts` and fails it, to exercise the error path. */
+async function mockGetPostsFailure(page: Page): Promise<void> {
+  await page.route(`${BACKEND_ORIGIN}/posts`, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({ status: 500, json: { detail: 'Internal Server Error' } });
+  });
+}
+
+/** Intercepts `POST {BACKEND_ORIGIN}/posts` and returns `created` as the JSON body. */
+async function mockCreatePost(page: Page, created: PostFixture): Promise<void> {
+  await page.route(`${BACKEND_ORIGIN}/posts`, async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({ json: created });
+  });
+}
+
+/** Intercepts `POST {BACKEND_ORIGIN}/posts/{id}/{direction}` and returns `updated`. */
+async function mockVote(
+  page: Page,
+  id: number,
+  direction: 'upvote' | 'downvote',
+  updated: PostFixture,
+): Promise<void> {
+  await page.route(`${BACKEND_ORIGIN}/posts/${id}/${direction}`, async (route) => {
+    await route.fulfill({ json: updated });
+  });
+}
+
+test.describe('posts feature', () => {
+  test('renders posts loaded from the backend', async ({ page }) => {
+    await mockGetPosts(page, [
+      { id: 1, content: 'First post', author: 'ada', upvotes: 3, downvotes: 1 },
+      { id: 2, content: 'Second post', author: 'anonymous', upvotes: 0, downvotes: 0 },
+    ]);
+
+    await page.goto('/');
+
+    await expect(page.getByText('First post')).toBeVisible();
+    await expect(page.getByText('— ada')).toBeVisible();
+    await expect(page.getByText('Second post')).toBeVisible();
+    await expect(page.getByText('— anonymous')).toBeVisible();
+  });
+
+  test('shows a friendly message when posts fail to load', async ({ page }) => {
+    await mockGetPostsFailure(page);
+
+    await page.goto('/');
+
+    await expect(page.getByRole('alert')).toHaveText(/could not load posts/i);
+  });
+
+  test('creates a new post and prepends it to the list', async ({ page }) => {
+    await mockGetPosts(page, [
+      { id: 1, content: 'Existing post', author: 'ada', upvotes: 0, downvotes: 0 },
+    ]);
+    await mockCreatePost(page, {
+      id: 2,
+      content: 'Brand new post',
+      author: 'grace',
+      upvotes: 0,
+      downvotes: 0,
+    });
+
+    await page.goto('/');
+    await expect(page.getByText('Existing post')).toBeVisible();
+
+    await page.getByLabel("What's on your mind?").fill('Brand new post');
+    await page.getByLabel('Name (optional)').fill('grace');
+    await page.getByRole('button', { name: 'Post' }).click();
+
+    const posts = page.locator('article');
+    await expect(posts.first()).toContainText('Brand new post');
+    await expect(posts.first()).toContainText('grace');
+    await expect(page.getByLabel("What's on your mind?")).toHaveValue('');
+  });
+
+  test('ignores submission when the post content is blank', async ({ page }) => {
+    let createRequests = 0;
+    await mockGetPosts(page, []);
+    await page.route(`${BACKEND_ORIGIN}/posts`, async (route) => {
+      if (route.request().method() === 'POST') {
+        createRequests += 1;
+      }
+      await route.fallback();
+    });
+
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Post' }).click();
+
+    expect(createRequests).toBe(0);
+    await expect(page.locator('article')).toHaveCount(0);
+  });
+
+  test('upvotes a post and updates the count and pressed state', async ({ page }) => {
+    await mockGetPosts(page, [
+      { id: 1, content: 'Vote me up', author: 'ada', upvotes: 0, downvotes: 0 },
+    ]);
+    await mockVote(page, 1, 'upvote', {
+      id: 1,
+      content: 'Vote me up',
+      author: 'ada',
+      upvotes: 1,
+      downvotes: 0,
+    });
+
+    await page.goto('/');
+    const upvoteButton = page.getByRole('button', { name: /👍/ });
+    await expect(upvoteButton).toHaveText('👍 0');
+
+    await upvoteButton.click();
+
+    await expect(upvoteButton).toHaveText('👍 1');
+    await expect(upvoteButton).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('downvotes a post and updates the count and pressed state', async ({ page }) => {
+    await mockGetPosts(page, [
+      { id: 1, content: 'Vote me down', author: 'ada', upvotes: 0, downvotes: 0 },
+    ]);
+    await mockVote(page, 1, 'downvote', {
+      id: 1,
+      content: 'Vote me down',
+      author: 'ada',
+      upvotes: 0,
+      downvotes: 1,
+    });
+
+    await page.goto('/');
+    const downvoteButton = page.getByRole('button', { name: /👎/ });
+    await expect(downvoteButton).toHaveText('👎 0');
+
+    await downvoteButton.click();
+
+    await expect(downvoteButton).toHaveText('👎 1');
+    await expect(downvoteButton).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('shows a friendly message when a vote fails', async ({ page }) => {
+    await mockGetPosts(page, [
+      { id: 1, content: 'Vote me up', author: 'ada', upvotes: 0, downvotes: 0 },
+    ]);
+    await page.route(`${BACKEND_ORIGIN}/posts/1/upvote`, async (route) => {
+      await route.fulfill({ status: 500, json: { detail: 'Internal Server Error' } });
+    });
+
+    await page.goto('/');
+    await page.getByRole('button', { name: /👍/ }).click();
+
+    await expect(page.getByRole('alert')).toHaveText(/could not register your vote/i);
+  });
+});

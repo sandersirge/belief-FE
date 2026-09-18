@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { PostsService } from './posts.service';
+import { PostsStateService } from '../state/posts-state.service';
 import { PostItem } from './post-item';
 import { NewPostForm } from './new-post-form';
 
@@ -7,7 +7,7 @@ import { NewPostForm } from './new-post-form';
  * Routed container for the posts feature.
  *
  * Composes the post creation form with the list of existing posts, and wires
- * the vote events emitted by each {@link PostItem} to {@link PostsService}.
+ * the vote events emitted by each {@link PostItem} to {@link PostsStateService}.
  * It holds no state of its own — the service is the single source of truth, so
  * the template re-renders automatically when the posts signal changes.
  */
@@ -18,5 +18,5 @@ import { NewPostForm } from './new-post-form';
 })
 export class PostList {
   /** Source of truth for the posts shown and the target for vote actions. */
-  protected readonly postsService = inject(PostsService);
+  protected readonly postsState = inject(PostsStateService);
 }

@@ -61,10 +61,17 @@ downvote buttons.
 
 ### Running alongside the backend
 
-The frontend does not call the backend yet; posts are held in browser memory by `PostsService` and
-are lost on reload. When the API integration lands, run both applications at the same time in
-separate terminals: the backend on `http://127.0.0.1:8000` and this app on `http://localhost:4200`.
-The backend's CORS configuration already allows that origin, so no extra setup is needed. See
+`PostsStateService` (via `PostsDataAccessService`) calls the real backend over HTTP, so the backend
+must be running for the posts feed to load, submit, or vote successfully. Run both applications at
+the same time in separate terminals: the backend on `http://127.0.0.1:8000` (see the backend repo's
+`docs/dev.md`) and this app on `http://localhost:4200` (`npm start`). The backend's CORS
+configuration already allows that origin, so no extra setup is needed.
+
+The backend base URL is not hard-coded — it comes from `src/environments/environment.development.ts`
+(`apiBaseUrl: 'http://127.0.0.1:8000'`), which Angular's `fileReplacements` swaps in automatically
+for the `development` build configuration used by `npm start`. If the backend runs on a different
+host or port locally, update that file. If the backend is not running, the page still loads but
+shows the "Loading posts…" / error state from `post-list.html` instead of any posts. See
 [design.md](design.md#api-endpoints) for the endpoints involved.
 
 To build the production bundle into `dist/`:
@@ -162,7 +169,7 @@ Open `coverage\FE\index.html` in your browser for the HTML report. `coverage/FE/
 is the Cobertura report used by GitLab. Coverage output is ignored by Git.
 
 Coverage measures application code (`src/**/*.ts`), excluding spec files, type declarations, and
-`src/main.ts`, as configured on the `test` target in `../angular.json`. The project enforces a
+`src/belief-app.ts`, as configured on the `test` target in `../angular.json`. The project enforces a
 **90% minimum** for statements, branches, functions, and lines; `npm run test:coverage` fails if
 coverage drops below that.
 

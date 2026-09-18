@@ -73,9 +73,11 @@ AI (Claude) was used throughout this repository. Its use was as follows:
 **Written primarily by AI (then reviewed, run, and verified by the developer):**
 
 - The initial Angular scaffold and the `package.json` / `package-lock.json` dependency pins.
-- The posts feature — `src/app/features/posts/` (`post.model.ts`, `posts.service.ts`, `post-list.ts`,
-  `post-item.ts`, `new-post-form.ts`) — and its unit tests.
-- The application shell and composition root: `app.ts`, `app.html`, `app.config.ts`, `app.routes.ts`.
+- The posts feature — `src/application/context/posts/` (`domain/post.model.ts`,
+  `state/posts-state.service.ts`, `data-access/posts-data-access.service.ts`, `ui/post-list.ts`,
+  `ui/post-item.ts`, `ui/new-post-form.ts`) — and its unit tests.
+- The application shell and composition root: `belief-shell.ts`, `belief-shell.html`,
+  `belief-shell.config.ts`, `belief-shell.routes.ts`.
 - The Playwright end-to-end and `@smoke` suites (`e2e/`) and their configuration.
 - Tooling configuration: `eslint.config.mjs`, `.prettierrc`, coverage thresholds in `angular.json`,
   `tsconfig.e2e.json`, `tsconfig.doc.json`, `.husky/pre-commit`, lint-staged config, and
@@ -188,5 +190,5 @@ Day-to-day execution steps (pull, branch, commit, push, merge) are documented in
 - [x] Pre-commit checks — Husky + lint-staged (installed automatically by `npm install`)
 - [x] API documentation (Compodoc + TSDoc) — `npm run docs:serve`
 - [x] CI/CD pipeline (`build`, `lint`, `type-check`, `test`, `e2e` stages) — set up
-- [ ] Backend API integration — `PostsService` still holds posts client-side
+- [x] Backend API integration — `PostsStateService`/`PostsDataAccessService` call the real backend over HTTP (`GET/POST /posts`, upvote/downvote)
 - [ ] SonarQube / SonarCloud — optional, not set up

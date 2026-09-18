@@ -1,0 +1,17 @@
+<app-new-post-form />
+
+@if (postsState.loading()) {
+  <p>Loading posts…</p>
+}
+
+@if (postsState.error()) {
+  <p role="alert">{{ postsState.error() }}</p>
+}
+
+@for (post of postsState.posts(); track post.id) {
+  <app-post-item
+    [post]="post"
+    (upvote)="postsState.upvote($event)"
+    (downvote)="postsState.downvote($event)"
+  />
+}

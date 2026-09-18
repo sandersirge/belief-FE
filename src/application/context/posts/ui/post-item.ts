@@ -1,11 +1,11 @@
 import { Component, input, output } from '@angular/core';
-import type { Post } from './post.model';
+import type { Post } from '../domain/post.model';
 
 /**
  * Renders a single post together with its upvote and downvote controls.
  *
  * Presentational only: it holds no state and performs no mutation. Votes are
- * emitted upwards as post ids and applied by {@link PostsService} via
+ * emitted upwards as post ids and applied by {@link PostsStateService} via
  * `PostList`, which keeps all vote rules in one place.
  *
  * The buttons use `aria-pressed` rather than a colour change alone so that the
@@ -21,8 +21,8 @@ export class PostItem {
   readonly post = input.required<Post>();
 
   /** Emits the post's id when the user activates the upvote button. */
-  readonly upvote = output<string>();
+  readonly upvote = output<number>();
 
   /** Emits the post's id when the user activates the downvote button. */
-  readonly downvote = output<string>();
+  readonly downvote = output<number>();
 }

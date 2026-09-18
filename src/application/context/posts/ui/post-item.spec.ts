@@ -1,15 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { PostItem } from './post-item';
-import type { Post } from './post.model';
+import type { Post } from '../domain/post.model';
 
 describe('PostItem', () => {
   const post: Post = {
-    id: '1',
+    id: 1,
     content: 'hello world',
     author: 'Alice',
     upvotes: 0,
     downvotes: 0,
-    createdAt: new Date(),
     userVote: null,
   };
 
@@ -29,24 +28,24 @@ describe('PostItem', () => {
 
   it('should emit upvote with the post id when the upvote button is clicked', () => {
     const fixture = setup();
-    const emitted: string[] = [];
-    fixture.componentInstance.upvote.subscribe((id: string) => emitted.push(id));
+    const emitted: number[] = [];
+    fixture.componentInstance.upvote.subscribe((id: number) => emitted.push(id));
 
     const [upButton] = fixture.nativeElement.querySelectorAll('button');
     upButton.click();
 
-    expect(emitted).toEqual(['1']);
+    expect(emitted).toEqual([1]);
   });
 
   it('should emit downvote with the post id when the downvote button is clicked', () => {
     const fixture = setup();
-    const emitted: string[] = [];
-    fixture.componentInstance.downvote.subscribe((id: string) => emitted.push(id));
+    const emitted: number[] = [];
+    fixture.componentInstance.downvote.subscribe((id: number) => emitted.push(id));
 
     const [, downButton] = fixture.nativeElement.querySelectorAll('button');
     downButton.click();
 
-    expect(emitted).toEqual(['1']);
+    expect(emitted).toEqual([1]);
   });
 
   it('should mark the upvote button as pressed when userVote is up', () => {
