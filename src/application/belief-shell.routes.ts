@@ -11,6 +11,6 @@ export const routes: Routes = [
   {
     // Landing route: the posts feed is the application's home screen.
     path: '',
-    loadComponent: () => import('./features/posts/post-list').then((m) => m.PostList),
+    loadComponent: () => import('./context/posts/ui/post-list').then((m) => m.PostList),
   },
 ];

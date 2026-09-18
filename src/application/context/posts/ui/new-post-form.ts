@@ -1,15 +1,15 @@
 import { Component, inject } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
-import { PostsService } from './posts.service';
+import { PostsStateService } from '../state/posts-state.service';
 
 /**
  * Form for composing a new post.
  *
  * Uses a reactive form so validity is defined in TypeScript rather than in the
  * template. `content` is required; `author` is optional and left for
- * {@link PostsService.createPost} to default, so the fallback rule lives in one
- * place. Each control has an associated `<label for>` to keep the form usable
- * with a screen reader.
+ * {@link PostsStateService.createPost} to default, so the fallback rule lives in
+ * one place. Each control has an associated `<label for>` to keep the form
+ * usable with a screen reader.
  */
 @Component({
   selector: 'app-new-post-form',
@@ -19,7 +19,7 @@ import { PostsService } from './posts.service';
 })
 export class NewPostForm {
   /** Receives the submitted post. */
-  private readonly postsService = inject(PostsService);
+  private readonly postsState = inject(PostsStateService);
 
   /** Builder used to construct the typed, non-nullable form group below. */
   private readonly fb = inject(FormBuilder);
@@ -40,7 +40,7 @@ export class NewPostForm {
       return;
     }
     const { content, author } = this.postForm.getRawValue();
-    this.postsService.createPost(content, author);
+    this.postsState.createPost(content, author);
     this.postForm.reset();
   }
 }

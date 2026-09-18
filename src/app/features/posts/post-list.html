@@ -1,8 +1,0 @@
-<app-new-post-form />
-@for (post of postsService.posts(); track post.id) {
-  <app-post-item
-    [post]="post"
-    (upvote)="postsService.upvote($event)"
-    (downvote)="postsService.downvote($event)"
-  />
-}

@@ -21,16 +21,17 @@
         "build": {
           "builder": "@angular/build:application",
           "options": {
-            "browser": "src/main.ts",
+            "browser": "src/belief-app.ts",
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
+            "index": "src/belief-app.html",
             "assets": [
               {
                 "glob": "**/*",
                 "input": "public"
               }
             ],
-            "styles": ["src/styles.scss"]
+            "styles": ["src/belief-app.scss"]
           },
           "configurations": {
             "production": {
@@ -51,7 +52,13 @@
             "development": {
               "optimization": false,
               "extractLicenses": false,
-              "sourceMap": true
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.development.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -73,7 +80,7 @@
           "options": {
             "exclude": ["e2e/**"],
             "coverageInclude": ["src/**/*.ts"],
-            "coverageExclude": ["src/**/*.spec.ts", "src/main.ts", "src/**/*.d.ts"],
+            "coverageExclude": ["src/**/*.spec.ts", "src/belief-app.ts", "src/**/*.d.ts"],
             "coverageReporters": ["text-summary", "html", "cobertura"],
             "coverageThresholds": {
               "statements": 90,

@@ -6,15 +6,15 @@ import { RouterOutlet } from '@angular/router';
  *
  * Renders the page shell and the `<router-outlet>` that feature routes are
  * projected into. It deliberately contains no feature logic — that belongs in
- * routed components under `src/app/features/`.
+ * routed components under `src/application/context/`.
  */
 @Component({
   imports: [RouterOutlet],
-  selector: 'app-root',
-  styleUrl: './app.scss',
-  templateUrl: './app.html',
+  selector: 'app-belief-shell',
+  styleUrl: './belief-shell.scss',
+  templateUrl: './belief-shell.html',
 })
-export class App {
+export class BeliefShell {
   /** Application name shown in the shell heading. */
   protected readonly title = signal('FE');
 }

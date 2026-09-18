@@ -5,16 +5,16 @@
 This repository contains the frontend application for the BELIEF project. The backend lives in a
 separate repository (`belief-BE`), and this frontend is intentionally scoped to the browser-facing
 application that consumes the backend's API. The application currently implements one feature — the
-posts feed, with client-side state — and the architecture below is the standard to follow as the
-remaining features (users, comments, authentication) are added.
+posts feed, backed by the real backend over HTTP — and the architecture below is the standard to
+follow as the remaining features (users, comments, authentication) are added.
 
 ## Application shape: single-page application
 
 The frontend is a **single Angular single-page application**, not a set of micro-frontends. Internal
 modularity comes from standalone components and lazily loaded feature routes rather than from
 separately deployed bundles. This fits one team and one product surface; if a feature area later
-needs independent deployment, it can be extracted from `src/app/features/` without redesigning the
-component logic, because features are already self-contained and routed lazily.
+needs independent deployment, it can be extracted from `src/application/context/` without
+redesigning the component logic, because features are already self-contained and routed lazily.
 
 ## Architecture pattern: standalone components with signal state
 
@@ -46,58 +46,89 @@ Rules for this pattern in this repo:
 
 ```
 src/
-  app/
-    app.ts                  # root standalone component (page shell + router outlet)
-    app.html                # root template
-    app.scss                # root component styles
-    app.config.ts           # application providers (composition root)
-    app.routes.ts           # top-level route table
-    app.spec.ts             # unit tests for the root component
-    app.config.spec.ts      # unit tests for the provider configuration
-    app.routes.spec.ts      # unit tests for the route table
-    features/
-      posts/                # posts feature (lazily loaded at the '' route)
-        post.model.ts       # Post interface and VoteDirection type
-        posts.service.ts    # posts state and voting rules (root-provided)
-        post-list.ts        # routed container: form + feed, wires vote events
-        post-list.html      # post-list template
-        post-item.ts        # presentational single post with vote buttons
-        post-item.html      # post-item template
-        post-item.scss      # post-item styles
-        new-post-form.ts    # reactive form for composing a post
-        new-post-form.html  # form template
-        new-post-form.scss  # form styles
-        *.spec.ts           # unit tests beside each file they test
-  index.html                # document shell
-  main.ts                   # bootstrap entry point
-  styles.scss               # global styles
+  application/
+    belief-shell.ts               # root standalone component (page shell + router outlet)
+    belief-shell.html             # root template
+    belief-shell.scss             # root component styles
+    belief-shell.config.ts        # application providers (composition root)
+    belief-shell.routes.ts        # top-level route table
+    belief-shell.spec.ts          # unit tests for the root component
+    belief-shell.config.spec.ts   # unit tests for the provider configuration
+    belief-shell.routes.spec.ts   # unit tests for the route table
+    context/
+      posts/                       # posts feature (lazily loaded at the '' route)
+        domain/
+          post.model.ts            # Post interface and VoteDirection type — no framework/HTTP dependency
+        state/
+          posts-state.service.ts       # signal-based state (posts/loading/error); no HttpClient of its own
+          posts-state.service.spec.ts
+        data-access/
+          posts-data-access.service.ts       # HttpClient calls against the backend's posts REST API
+          posts-data-access.service.spec.ts
+        ui/
+          post-list.ts        # routed container: form + feed, wires vote events
+          post-list.html       # post-list template (includes loading/error UI)
+          post-list.spec.ts
+          post-item.ts        # presentational single post with vote buttons
+          post-item.html       # post-item template
+          post-item.scss       # post-item styles
+          post-item.spec.ts
+          new-post-form.ts    # reactive form for composing a post
+          new-post-form.html   # form template
+          new-post-form.scss   # form styles
+          new-post-form.spec.ts
+  environments/
+    environment.ts             # production defaults (same-origin API base URL)
+    environment.development.ts # dev override (http://127.0.0.1:8000), swapped in via fileReplacements
+  belief-app.html            # document shell
+  belief-app.ts               # bootstrap entry point
+  belief-app.scss             # global styles
 public/                     # static assets copied verbatim into the build
 e2e/
-  app.spec.ts               # Playwright end-to-end specs
+  app.spec.ts               # application shell end-to-end specs
+  posts.spec.ts             # posts feature end-to-end specs (mocks the backend origin)
   smoke.spec.ts             # @smoke-tagged sanity checks
 ```
 
-`src/app/app.config.ts` is the **composition root**: it assembles application-wide providers
-(router, global error listeners, and future HTTP/interceptor providers). It must not contain feature
-logic. `src/main.ts` only bootstraps the root component with that configuration.
+`src/application/belief-shell.config.ts` is the **composition root**: it assembles application-wide
+providers (router, global error listeners, `provideHttpClient()`, and future interceptor providers).
+It must not contain feature logic. `src/belief-app.ts` only bootstraps the root `BeliefShell`
+component with that configuration.
 
-`src/app/features/posts/` is the reference shape for a feature: a routed container component,
-presentational child components, a model, a service for state and (in future) API access, and a
-`*.spec.ts` beside each file it tests. Mirror it when adding a new feature and register the feature
-in `app.routes.ts` as a lazily loaded route.
+`src/application/context/posts/` is the reference shape for a feature, split into four
+responsibility layers inspired by the backend's hexagonal `core / adapter / application` layering
+(see the backend's `docs/design.md`):
+
+- **`domain/`** — plain types with no framework or HTTP dependency (`post.model.ts`).
+- **`state/`** — the signal-based store components read (`posts-state.service.ts`,
+  `PostsStateService`). Owns no `HttpClient`; delegates every backend call to `data-access/`.
+- **`data-access/`** — the only place that talks to the backend (`posts-data-access.service.ts`,
+  `PostsDataAccessService`), built on `HttpClient`. Used exclusively by `state/`.
+- **`ui/`** — the routed container and presentational components (`post-list.*`, `post-item.*`,
+  `new-post-form.*`). Components never call `HttpClient` directly — they inject `PostsStateService`.
+
+Mirror this shape when adding a new feature and register it in `belief-shell.routes.ts` as a lazily
+loaded route.
+
+The backend's base URL is not hard-coded: `posts-data-access.service.ts` reads
+`environment.apiBaseUrl` from `src/environments/`, which Angular's standard `fileReplacements`
+mechanism swaps per build configuration (see `angular.json`) — `environment.development.ts` points at
+`http://127.0.0.1:8000` for local dev, while the production `environment.ts` defaults to `''`
+(same-origin).
 
 ## Routing and lazy loading
 
-The top-level route table lives in `src/app/app.routes.ts`. Feature routes are **lazily loaded** with
-`loadComponent` or `loadChildren` so that the initial bundle stays small and stays within the
-production budgets configured in `angular.json` (500 kB initial warning, 1 MB error). Eagerly
-importing a feature into the root component is not acceptable as a shortcut around lazy loading.
+The top-level route table lives in `src/application/belief-shell.routes.ts`. Feature routes are
+**lazily loaded** with `loadComponent` or `loadChildren` so that the initial bundle stays small and
+stays within the production budgets configured in `angular.json` (500 kB initial warning, 1 MB
+error). Eagerly importing a feature into the root component is not acceptable as a shortcut around
+lazy loading.
 
 Current routes:
 
-| Path | Component                                  | Loading                |
-| ---- | ------------------------------------------ | ---------------------- |
-| `''` | `PostList` (`features/posts/post-list.ts`) | Lazy (`loadComponent`) |
+| Path | Component                                    | Loading                |
+| ---- | -------------------------------------------- | ---------------------- |
+| `''` | `PostList` (`context/posts/ui/post-list.ts`) | Lazy (`loadComponent`) |
 
 ## Testing strategy
 
@@ -109,7 +140,12 @@ Tests follow the **test pyramid**:
   configuration. These should make up the majority of the suite.
 - **End-to-end tests** (`e2e/**/*.spec.ts`) run in a real Chromium browser with Playwright against
   the served application. They cover user-visible flows, routing, and rendering — not implementation
-  details.
+  details. `e2e/app.spec.ts` covers the application shell; `e2e/posts.spec.ts` covers the posts
+  feature (loading, creating, and voting on posts, plus its error states). Because CI does not run a
+  live backend instance, `posts.spec.ts` intercepts requests to the backend origin with
+  `page.route(...)` and serves fixture responses, so the suite stays deterministic and independent of
+  the backend being up — the same principle the backend's own tests use when stubbing external
+  collaborators.
 - **Smoke tests** (`e2e/smoke.spec.ts`, tagged `@smoke`) are a small, fast, read-only subset of the
   Playwright suite that verifies a _running instance_ is alive and sane: the shell is served, the
   root component is attached, and the page renders without console errors. They answer "did this
@@ -123,9 +159,9 @@ user journey of each new feature area, once those exist.
 
 **Coverage target: 90% minimum**, enforced through `coverageThresholds` on the `test` target in
 `angular.json` for statements, branches, functions, and lines. Coverage is measured with Istanbul
-over `src/**/*.ts`, excluding spec files, type declarations, and `src/main.ts` (the bootstrap entry
-point, which is exercised end to end rather than by unit tests). `npm run test:coverage` fails if
-coverage drops below the threshold, both locally and in CI. See `docs/dev.md` for the commands.
+over `src/**/*.ts`, excluding spec files, type declarations, and `src/belief-app.ts` (the bootstrap
+entry point, which is exercised end to end rather than by unit tests). `npm run test:coverage` fails
+if coverage drops below the threshold, both locally and in CI. See `docs/dev.md` for the commands.
 
 ## Code and test writing standards
 
@@ -136,13 +172,15 @@ coverage drops below the threshold, both locally and in CI. See `docs/dev.md` fo
   rather than restating the signature. `npm run docs` renders these into a browsable reference, and
   `npm run docs:coverage` enforces a **90% documentation-coverage minimum** in CI. Non-obvious logic
   also carries inline `//` comments explaining _why_, not _what_.
-- **Naming**: components are named after their responsibility (`app.ts`, `post-list.ts`); selectors
-  use the `app` prefix (`app-post-list` for components, camelCase `appHighlight` for directives),
-  enforced by ESLint. File names deliberately **omit the `.component` / `.service` type suffix**,
-  following the Angular 20+ style guide and matching what the CLI generates — use `post-list.ts`,
-  not `post-list.component.ts`. Test files mirror the file they test (`app.spec.ts` tests `app.ts`),
-  and test names describe the behavior under test (`should render the application heading`), not the
-  method name alone.
+- **Naming**: components are named after their responsibility (`belief-shell.ts`, `post-list.ts`);
+  selectors use the `app` prefix (`app-post-list` for components, camelCase `appHighlight` for
+  directives), enforced by ESLint — the root shell is the one deliberate exception, using
+  `app-belief-shell` to match its file name. File names deliberately **omit the `.component` type
+  suffix**, following the Angular 20+ style guide and matching what the CLI generates — use
+  `post-list.ts`, not `post-list.component.ts`. Services keep the pre-existing `.service` suffix
+  (`posts-state.service.ts`, `posts-data-access.service.ts`). Test files mirror the file they test
+  (`belief-shell.spec.ts` tests `belief-shell.ts`), and test names describe the behavior under test
+  (`should render the application heading`), not the method name alone.
 - **Component size.** Keep components small and focused on a single responsibility.
 - **Templates and styles live in their own files.** Every component uses `templateUrl` pointing at a
   sibling `.html` file named after the component (`post-item.ts` → `post-item.html`,
@@ -188,13 +226,13 @@ The backend exposes the API below. Its interactive docs are at `http://127.0.0.1
 (Swagger UI) while the backend is running, and the endpoint list is documented in the backend's
 `docs/design.md`.
 
-| Method | Path                        | Purpose                      | Frontend consumer (planned) |
-| ------ | --------------------------- | ---------------------------- | --------------------------- |
-| `GET`  | `/health`                   | Confirm the service is up    | Smoke tests                 |
-| `POST` | `/posts`                    | Create a post                | `PostsService.createPost`   |
-| `GET`  | `/posts`                    | List all posts, newest first | `PostsService.posts`        |
-| `POST` | `/posts/{post_id}/upvote`   | Increment a post's upvotes   | `PostsService.upvote`       |
-| `POST` | `/posts/{post_id}/downvote` | Increment a post's downvotes | `PostsService.downvote`     |
+| Method | Path                        | Purpose                      | Frontend consumer                   |
+| ------ | --------------------------- | ---------------------------- | ----------------------------------- |
+| `GET`  | `/health`                   | Confirm the service is up    | Smoke tests                         |
+| `POST` | `/posts`                    | Create a post                | `PostsDataAccessService.createPost` |
+| `GET`  | `/posts`                    | List all posts, newest first | `PostsDataAccessService.getPosts`   |
+| `POST` | `/posts/{post_id}/upvote`   | Increment a post's upvotes   | `PostsDataAccessService.upvote`     |
+| `POST` | `/posts/{post_id}/downvote` | Increment a post's downvotes | `PostsDataAccessService.downvote`   |
 
 Post payload returned by the backend:
 
@@ -202,19 +240,23 @@ Post payload returned by the backend:
 { "id": 1, "content": "string", "author": "string", "upvotes": 0, "downvotes": 0 }
 ```
 
-> **Integration status:** the frontend is **not yet calling these endpoints.** `PostsService` holds
-> posts in a client-side signal, so data is lost on reload and is not shared between browsers. The
-> service is the single seam where HTTP will be introduced — components already depend on it rather
-> than on `HttpClient`, so wiring the API up does not require touching the components.
+> **Integration status:** the frontend **calls these endpoints directly** through
+> `PostsDataAccessService`, which is built on `HttpClient` (`provideHttpClient()` in
+> `belief-shell.config.ts`). `PostsStateService` calls it on construction (`GET /posts`), and every
+> create/vote action is a real request whose response updates the local `posts` signal — there is no
+> client-side fallback or caching beyond that signal. `PostsStateService` also exposes `loading` and
+> `error` signals so `post-list.html` can show a loading state and surface request failures.
 
-Three differences must be reconciled when the integration lands, and are deliberate for now:
+Differences from a naive 1:1 mapping, kept deliberately for now:
 
-- **Id type.** The backend issues integer ids; the frontend generates `crypto.randomUUID()` strings
-  so posts have stable keys without a server round trip. `Post.id` becomes the backend's id.
-- **`createdAt`.** Frontend-only, used to order posts while they are held client-side. The backend
-  orders the list itself, so this becomes redundant or must be added to the backend payload.
-- **`userVote`.** Frontend-only. The backend's vote endpoints only increment a counter and have no
-  concept of who voted, so vote toggling and the pressed state are currently local to the browser.
+- **Id type.** `Post.id` is the backend's integer id (previously a client-generated
+  `crypto.randomUUID()` string, used before the backend was wired up).
+- **`createdAt`.** Removed. Ordering is entirely server-side (`list_posts` returns newest first);
+  the frontend no longer tracks or relies on a client-side timestamp.
+- **`userVote`.** Still frontend-only and now purely **cosmetic**: the backend has no voter
+  identity, so it cannot support undoing or switching a vote. Clicking upvote/downvote always
+  sends exactly one request; `userVote` only drives the pressed/highlighted button state and does
+  not gate or transform what is sent to the backend.
 
 The backend already allows CORS requests from `http://localhost:4200`, so the two can be run
 together locally without extra setup.
@@ -225,88 +267,115 @@ Public classes and members carry **TSDoc** comments (`/** ... */` with `@param` 
 is what `npm run docs` renders. The signatures below are the entry points worth knowing.
 
 ```ts
-// src/app/features/posts/post.model.ts
+// src/application/context/posts/domain/post.model.ts
 
-/** Which way the current user has voted on a post. */
+/** Which way the current user has voted on a post (cosmetic only; not sent to the backend). */
 export type VoteDirection = 'up' | 'down';
 
-/** A single post as the frontend models it. */
+/** A single post as the frontend models it, matching the backend's post payload. */
 export interface Post {
-  id: string;
+  id: number;
   content: string;
   author: string;
   upvotes: number;
   downvotes: number;
-  createdAt: Date;
   userVote: VoteDirection | null;
 }
 ```
 
 ```ts
-// src/app/features/posts/posts.service.ts
+// src/application/context/posts/data-access/posts-data-access.service.ts
 @Injectable({ providedIn: 'root' })
-export class PostsService {
-  /** The current posts, newest first. Read-only for consumers. */
+export class PostsDataAccessService {
+  /** GET /posts — all posts, newest first. */
+  getPosts(): Observable<PostDto[]>;
+
+  /** POST /posts — create a post; blank author defaults to "anonymous" server-side. */
+  createPost(content: string, author: string): Observable<PostDto>;
+
+  /** POST /posts/{id}/upvote. */
+  upvote(id: number): Observable<PostDto>;
+
+  /** POST /posts/{id}/downvote. */
+  downvote(id: number): Observable<PostDto>;
+}
+```
+
+```ts
+// src/application/context/posts/state/posts-state.service.ts
+@Injectable({ providedIn: 'root' })
+export class PostsStateService {
+  /** The current posts, newest first, as last loaded from the backend. Read-only for consumers. */
   readonly posts: Signal<Post[]>;
 
-  /** Create a post and prepend it. Blank author defaults to "anonymous". */
+  /** Whether a request (initial load, create, or vote) is in flight. */
+  readonly loading: Signal<boolean>;
+
+  /** The message of the most recent failed request, or null if the last request succeeded. */
+  readonly error: Signal<string | null>;
+
+  /** Reload posts from the backend via PostsDataAccessService. Called once from the constructor. */
+  refresh(): void;
+
+  /** Create a post via PostsDataAccessService and prepend the response. */
   createPost(content: string, author: string): void;
 
-  /** Upvote a post; upvoting an already-upvoted post removes the vote. */
-  upvote(id: string): void;
+  /** Upvote via PostsDataAccessService; replaces the post with the backend's updated counts. */
+  upvote(id: number): void;
 
-  /** Downvote a post; downvoting an already-downvoted post removes the vote. */
-  downvote(id: string): void;
+  /** Downvote via PostsDataAccessService; replaces the post with the backend's updated counts. */
+  downvote(id: number): void;
 }
 ```
 
 ```ts
-// src/app/features/posts/post-item.ts
+// src/application/context/posts/ui/post-item.ts
 export class PostItem {
   readonly post = input.required<Post>();
-  readonly upvote = output<string>();
-  readonly downvote = output<string>();
+  readonly upvote = output<number>();
+  readonly downvote = output<number>();
 }
 ```
 
 ```ts
-// src/app/features/posts/new-post-form.ts
+// src/application/context/posts/ui/new-post-form.ts
 export class NewPostForm {
-  /** Hand a valid post to PostsService and reset the form. */
+  /** Hand a valid post to PostsStateService and reset the form. */
   protected onSubmit(): void;
 }
 ```
 
 ```ts
-// src/app/app.config.ts
+// src/application/belief-shell.config.ts
 
 /** Application-wide providers — the composition root. */
 export const appConfig: ApplicationConfig;
 ```
 
 ```ts
-// src/app/app.routes.ts
+// src/application/belief-shell.routes.ts
 
 /** Top-level route table; feature routes are lazily loaded. */
 export const routes: Routes;
 ```
 
-`PostsService` is the domain-level entry point covered in isolation by unit tests; the components
-above are covered through `TestBed` unit tests and, end to end, by the Playwright suite.
+`PostsStateService` is the domain-level entry point covered in isolation by unit tests, delegating
+to `PostsDataAccessService` (covered separately with its own unit tests); the components above are
+covered through `TestBed` unit tests and, end to end, by the Playwright suite.
 
 ## Application surface
 
 ### Root component
 
 ```ts
-// src/app/app.ts
+// src/application/belief-shell.ts
 @Component({
   imports: [RouterOutlet],
-  selector: 'app-root',
-  styleUrl: './app.scss',
-  templateUrl: './app.html',
+  selector: 'app-belief-shell',
+  styleUrl: './belief-shell.scss',
+  templateUrl: './belief-shell.html',
 })
-export class App {
+export class BeliefShell {
   protected readonly title = signal('FE');
 }
 ```
@@ -317,21 +386,23 @@ to make a feature reachable.
 ### Posts feature
 
 Reachable at `/`. The user can write a post (content required, author optional) and upvote or
-downvote any post in the feed. Votes are exclusive and can be undone by clicking the active vote
-again. State lives in `PostsService`; `PostList` renders it and forwards vote events, and `PostItem`
-is purely presentational.
+downvote any post in the feed. Every action is a real request to the backend; there is no
+client-side undo for a vote, since the backend does not track who voted. State lives in
+`PostsStateService`, which delegates every backend call to `PostsDataAccessService`; `PostList`
+renders the state (including loading and error states) and forwards vote events, and `PostItem` is
+purely presentational.
 
 ### Application configuration
 
 ```ts
-// src/app/app.config.ts
+// src/application/belief-shell.config.ts
 export const appConfig: ApplicationConfig = {
-  providers: [provideBrowserGlobalErrorListeners(), provideRouter(routes)],
+  providers: [provideBrowserGlobalErrorListeners(), provideRouter(routes), provideHttpClient()],
 };
 ```
 
-`appConfig` is the single place where application-wide providers are registered. Backend access will
-be added here via `provideHttpClient()` and interceptors once the API integration begins.
+`appConfig` is the single place where application-wide providers are registered. Backend requests
+go through `provideHttpClient()`; auth interceptors will be added here once authentication exists.
 
 ## Tech stack and versions
 
@@ -361,13 +432,14 @@ Build and tooling:
 
 Once the project grows, this repo will likely add:
 
-- the remaining feature folders under `src/app/features/` (users, comments, auth) with lazily loaded
-  routes
-- an API layer using `provideHttpClient()` with interceptors for auth tokens and error handling,
-  replacing the client-side state in `PostsService`
+- the remaining feature folders under `src/application/context/` (users, comments, auth), each
+  sorted into `domain/state/data-access/ui/` and lazily loaded
+- HTTP interceptors for auth tokens and centralized error handling, layered on the
+  `provideHttpClient()` already in place
 - route guards for authenticated areas
-- environment-based configuration for the backend base URL
-- a shared UI component library under `src/app/shared/`
+- per-user vote tracking once the backend supports auth (would let `userVote` become authoritative
+  again instead of purely cosmetic)
+- a shared UI component library under `src/application/shared/`
 
 ## AI-assisted work
 

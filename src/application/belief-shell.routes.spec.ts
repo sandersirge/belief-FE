@@ -1,4 +1,4 @@
-import { routes } from './app.routes';
+import { routes } from './belief-shell.routes';
 
 describe('routes', () => {
   it('should have a root route', () => {

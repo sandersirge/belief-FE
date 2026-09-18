@@ -13,7 +13,7 @@ test.describe('smoke', { tag: '@smoke' }, () => {
     const response = await page.goto('/');
 
     expect(response?.status()).toBeLessThan(400);
-    await expect(page.locator('app-root')).toBeAttached();
+    await expect(page.locator('app-belief-shell')).toBeAttached();
   });
 
   test('renders without console errors', async ({ page }) => {
