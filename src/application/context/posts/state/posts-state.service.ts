@@ -55,14 +55,16 @@ export class PostsStateService {
    * Create a post on the backend and prepend it to the list once it responds,
    * so the newest post appears first.
    *
+   * @param title - The title of the post.
    * @param content - The body text of the post.
    * @param author - Display name of the author. Blank or whitespace-only
    *   values are defaulted to `'anonymous'` by the backend, not here.
+   * @param image - An optional image file to attach to the post.
    */
-  createPost(content: string, author: string): void {
+  createPost(title: string, content: string, author: string, image: File | null): void {
     this.loadingState.set(true);
     this.errorState.set(null);
-    this.dataAccess.createPost(content, author).subscribe({
+    this.dataAccess.createPost(title, content, author, image).subscribe({
       next: (created) => {
         this.postsState.update((posts) => [this.toPost(created), ...posts]);
         this.loadingState.set(false);
@@ -121,6 +123,6 @@ export class PostsStateService {
 
   /** Convert a backend post payload into the frontend's {@link Post} shape. */
   private toPost(dto: PostDto): Post {
-    return { ...dto, userVote: null };
+    return { ...dto, imageUrl: dto.image_url, userVote: null };
   }
 }

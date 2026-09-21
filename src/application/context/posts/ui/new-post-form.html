@@ -1,11 +1,24 @@
 <form [formGroup]="postForm" (ngSubmit)="onSubmit()">
   <div>
+    <label for="title">Title</label>
+    <input id="title" type="text" formControlName="title" />
+  </div>
+  <div>
     <label for="content">What's on your mind?</label>
     <textarea id="content" formControlName="content"></textarea>
   </div>
   <div>
     <label for="author">Name (optional)</label>
     <input id="author" type="text" formControlName="author" />
+  </div>
+  <div>
+    <label for="image">Image (optional)</label>
+    <input
+      id="image"
+      type="file"
+      accept="image/png, image/jpeg, image/webp, image/gif"
+      (change)="onImageSelected($event)"
+    />
   </div>
   <button type="submit">Post</button>
 </form>

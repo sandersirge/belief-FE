@@ -226,18 +226,30 @@ The backend exposes the API below. Its interactive docs are at `http://127.0.0.1
 (Swagger UI) while the backend is running, and the endpoint list is documented in the backend's
 `docs/design.md`.
 
-| Method | Path                        | Purpose                      | Frontend consumer                   |
-| ------ | --------------------------- | ---------------------------- | ----------------------------------- |
-| `GET`  | `/health`                   | Confirm the service is up    | Smoke tests                         |
-| `POST` | `/posts`                    | Create a post                | `PostsDataAccessService.createPost` |
-| `GET`  | `/posts`                    | List all posts, newest first | `PostsDataAccessService.getPosts`   |
-| `POST` | `/posts/{post_id}/upvote`   | Increment a post's upvotes   | `PostsDataAccessService.upvote`     |
-| `POST` | `/posts/{post_id}/downvote` | Increment a post's downvotes | `PostsDataAccessService.downvote`   |
+| Method | Path                        | Purpose                                 | Frontend consumer                   |
+| ------ | --------------------------- | --------------------------------------- | ----------------------------------- |
+| `GET`  | `/health`                   | Confirm the service is up               | Smoke tests                         |
+| `POST` | `/posts`                    | Create a post, optionally with an image | `PostsDataAccessService.createPost` |
+| `GET`  | `/posts`                    | List all posts, newest first            | `PostsDataAccessService.getPosts`   |
+| `POST` | `/posts/{post_id}/upvote`   | Increment a post's upvotes              | `PostsDataAccessService.upvote`     |
+| `POST` | `/posts/{post_id}/downvote` | Increment a post's downvotes            | `PostsDataAccessService.downvote`   |
+
+`POST /posts` is sent as `multipart/form-data`, not JSON, to support the optional image file
+(`title`, `content`, `author` as form fields; `image` as an optional file). See the backend's
+`docs/design.md#post-posts` for the accepted image types and the 400 response for unsupported ones.
 
 Post payload returned by the backend:
 
 ```json
-{ "id": 1, "content": "string", "author": "string", "upvotes": 0, "downvotes": 0 }
+{
+  "id": 1,
+  "title": "string",
+  "content": "string",
+  "author": "string",
+  "upvotes": 0,
+  "downvotes": 0,
+  "image_url": "string or null"
+}
 ```
 
 > **Integration status:** the frontend **calls these endpoints directly** through
@@ -257,6 +269,11 @@ Differences from a naive 1:1 mapping, kept deliberately for now:
   identity, so it cannot support undoing or switching a vote. Clicking upvote/downvote always
   sends exactly one request; `userVote` only drives the pressed/highlighted button state and does
   not gate or transform what is sent to the backend.
+- **`image_url` → `imageUrl`.** The backend returns `image_url` (snake_case, matching Python's
+  default JSON serialization); the frontend maps this to `imageUrl` (camelCase, matching this
+  project's TypeScript convention) explicitly in `PostsStateService.toPost()`. `PostDto` (in
+  `posts-data-access.service.ts`) intentionally keeps the backend's `image_url` spelling, since it
+  describes the wire format as sent, not the frontend's internal `Post` shape.
 
 The backend already allows CORS requests from `http://localhost:4200`, so the two can be run
 together locally without extra setup.
@@ -275,7 +292,9 @@ export type VoteDirection = 'up' | 'down';
 /** A single post as the frontend models it, matching the backend's post payload. */
 export interface Post {
   id: number;
+  title: string;
   content: string;
+  imageUrl: string | null;
   author: string;
   upvotes: number;
   downvotes: number;
@@ -290,8 +309,16 @@ export class PostsDataAccessService {
   /** GET /posts — all posts, newest first. */
   getPosts(): Observable<PostDto[]>;
 
-  /** POST /posts — create a post; blank author defaults to "anonymous" server-side. */
-  createPost(content: string, author: string): Observable<PostDto>;
+  /**
+   * POST /posts — create a post, optionally with an image; sent as
+   * multipart/form-data. Blank author defaults to "anonymous" server-side.
+   */
+  createPost(
+    title: string,
+    content: string,
+    author: string,
+    image: File | null,
+  ): Observable<PostDto>;
 
   /** POST /posts/{id}/upvote. */
   upvote(id: number): Observable<PostDto>;
@@ -318,7 +345,7 @@ export class PostsStateService {
   refresh(): void;
 
   /** Create a post via PostsDataAccessService and prepend the response. */
-  createPost(content: string, author: string): void;
+  createPost(title: string, content: string, author: string, image: File | null): void;
 
   /** Upvote via PostsDataAccessService; replaces the post with the backend's updated counts. */
   upvote(id: number): void;
@@ -385,12 +412,12 @@ to make a feature reachable.
 
 ### Posts feature
 
-Reachable at `/`. The user can write a post (content required, author optional) and upvote or
-downvote any post in the feed. Every action is a real request to the backend; there is no
-client-side undo for a vote, since the backend does not track who voted. State lives in
-`PostsStateService`, which delegates every backend call to `PostsDataAccessService`; `PostList`
-renders the state (including loading and error states) and forwards vote events, and `PostItem` is
-purely presentational.
+Reachable at `/`. The user can write a post (title and content required, author and an image
+optional) and upvote or downvote any post in the feed. Every action is a real request to the
+backend; there is no client-side undo for a vote, since the backend does not track who voted. State
+lives in `PostsStateService`, which delegates every backend call to `PostsDataAccessService`;
+`PostList` renders the state (including loading and error states) and forwards vote events, and
+`PostItem` is purely presentational.
 
 ### Application configuration
 
@@ -437,8 +464,9 @@ Once the project grows, this repo will likely add:
 - HTTP interceptors for auth tokens and centralized error handling, layered on the
   `provideHttpClient()` already in place
 - route guards for authenticated areas
-- per-user vote tracking once the backend supports auth (would let `userVote` become authoritative
-  again instead of purely cosmetic)
+- moving uploaded post images off the backend's local disk storage before a real multi-instance
+  deployment (see the backend's `docs/design.md#future-extension-points`) — no frontend change is
+  expected for this, since `imageUrl` is already an opaque URL the frontend just renders
 - a shared UI component library under `src/application/shared/`
 
 ## AI-assisted work

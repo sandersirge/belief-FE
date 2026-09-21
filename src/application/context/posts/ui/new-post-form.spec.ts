@@ -31,18 +31,27 @@ describe('NewPostForm', () => {
     httpMock.expectOne(postsUrl).flush([]); // initial load, no posts yet
     fixture.detectChanges();
 
+    const title: HTMLInputElement = fixture.nativeElement.querySelector('#title');
     const content: HTMLTextAreaElement = fixture.nativeElement.querySelector('#content');
     const author: HTMLInputElement = fixture.nativeElement.querySelector('#author');
+    setValue(title, 'My title');
     setValue(content, 'hello world');
     setValue(author, 'Alice');
 
     fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
-    httpMock
-      .expectOne(postsUrl)
-      .flush({ id: 1, content: 'hello world', author: 'Alice', upvotes: 0, downvotes: 0 });
+    httpMock.expectOne(postsUrl).flush({
+      id: 1,
+      title: 'My title',
+      content: 'hello world',
+      author: 'Alice',
+      upvotes: 0,
+      downvotes: 0,
+      image_url: null,
+    });
 
     expect(service.posts().length).toBe(1);
     expect(service.posts()[0].content).toBe('hello world');
+    expect(service.posts()[0].title).toBe('My title');
   });
 
   it('should default author to anonymous when left blank', () => {
@@ -52,13 +61,24 @@ describe('NewPostForm', () => {
     httpMock.expectOne(postsUrl).flush([]);
     fixture.detectChanges();
 
+    const title: HTMLInputElement = fixture.nativeElement.querySelector('#title');
     const content: HTMLTextAreaElement = fixture.nativeElement.querySelector('#content');
+    setValue(title, 'My title');
     setValue(content, 'hello world');
 
     fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
     const req = httpMock.expectOne(postsUrl);
-    expect(req.request.body).toEqual({ content: 'hello world', author: '' });
-    req.flush({ id: 1, content: 'hello world', author: 'anonymous', upvotes: 0, downvotes: 0 });
+    expect(req.request.body).toBeInstanceOf(FormData);
+    expect((req.request.body as FormData).get('author')).toBe('');
+    req.flush({
+      id: 1,
+      title: 'My title',
+      content: 'hello world',
+      author: 'anonymous',
+      upvotes: 0,
+      downvotes: 0,
+      image_url: null,
+    });
 
     expect(service.posts()[0].author).toBe('anonymous');
   });
@@ -72,6 +92,20 @@ describe('NewPostForm', () => {
 
     const author: HTMLInputElement = fixture.nativeElement.querySelector('#author');
     setValue(author, 'Alice');
+
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
+
+    expect(service.posts().length).toBe(0);
+  });
+  it('should not submit when title is blank', () => {
+    const fixture = TestBed.createComponent(NewPostForm);
+    const service = TestBed.inject(PostsStateService);
+    httpMock = TestBed.inject(HttpTestingController);
+    httpMock.expectOne(postsUrl).flush([]);
+    fixture.detectChanges();
+
+    const content: HTMLTextAreaElement = fixture.nativeElement.querySelector('#content');
+    setValue(content, 'hello world');
 
     fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
 

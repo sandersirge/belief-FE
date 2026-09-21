@@ -25,15 +25,42 @@ describe('PostsDataAccessService', () => {
     service.getPosts().subscribe();
     const req = httpMock.expectOne(postsUrl);
     expect(req.request.method).toBe('GET');
-    req.flush([]);
+    req.flush({ id: 1, content: 'hello world', author: 'Alice', upvotes: 1, downvotes: 0 });
   });
 
   it('should POST /posts to create a post', () => {
-    service.createPost('hello world', 'Alice').subscribe();
+    service.createPost('Title', 'hello world', 'Alice', null).subscribe();
     const req = httpMock.expectOne(postsUrl);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ content: 'hello world', author: 'Alice' });
-    req.flush({ id: 1, content: 'hello world', author: 'Alice', upvotes: 0, downvotes: 0 });
+    expect(req.request.body).toBeInstanceOf(FormData);
+    expect((req.request.body as FormData).get('title')).toBe('Title');
+    expect((req.request.body as FormData).get('content')).toBe('hello world');
+    expect((req.request.body as FormData).get('author')).toBe('Alice');
+    req.flush({
+      id: 1,
+      title: 'Title',
+      content: 'hello world',
+      author: 'Alice',
+      upvotes: 0,
+      downvotes: 0,
+      image_url: null,
+    });
+  });
+
+  it('should include the image in the FormData when provided', () => {
+    const file = new File(['fake-bytes'], 'test.png', { type: 'image/png' });
+    service.createPost('Title', 'hello world', 'Alice', file).subscribe();
+    const req = httpMock.expectOne(postsUrl);
+    expect((req.request.body as FormData).get('image')).toBe(file);
+    req.flush({
+      id: 1,
+      title: 'Title',
+      content: 'hello world',
+      author: 'Alice',
+      upvotes: 0,
+      downvotes: 0,
+      image_url: '/uploads/posts/test.png',
+    });
   });
 
   it('should POST /posts/{id}/upvote', () => {
@@ -47,6 +74,14 @@ describe('PostsDataAccessService', () => {
     service.downvote(1).subscribe();
     const req = httpMock.expectOne(`${postsUrl}/1/downvote`);
     expect(req.request.method).toBe('POST');
-    req.flush({ id: 1, content: 'hello world', author: 'Alice', upvotes: 0, downvotes: 1 });
+    req.flush({
+      id: 1,
+      title: 'Title',
+      content: 'hello world',
+      author: 'Alice',
+      upvotes: 0,
+      downvotes: 1,
+      image_url: null,
+    });
   });
 });
