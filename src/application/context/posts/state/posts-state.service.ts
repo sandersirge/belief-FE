@@ -102,10 +102,12 @@ export class PostsStateService {
 
   /**
    * Call the backend's vote endpoint for `direction` and replace the local
-   * post with the server's response, so counts never drift from the source
-   * of truth. `userVote` is set to `direction` purely for the UI's pressed
-   * state — the backend doesn't track it, so voting again always registers
-   * another vote rather than undoing the previous one.
+   * post with the server's response, so counts and `userVote` never drift
+   * from the source of truth. Voting is a per-voter toggle on the backend
+   * (identified by a `voter_id` cookie): voting the same direction again
+   * undoes it, voting the other direction switches it — the resulting
+   * `userVote` always reflects what the server actually recorded, not a
+   * client-side guess.
    *
    * @param id - The id of the post being voted on.
    * @param direction - Which vote endpoint to call.

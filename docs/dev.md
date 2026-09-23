@@ -63,12 +63,12 @@ downvote buttons.
 
 `PostsStateService` (via `PostsDataAccessService`) calls the real backend over HTTP, so the backend
 must be running for the posts feed to load, submit, or vote successfully. Run both applications at
-the same time in separate terminals: the backend on `http://127.0.0.1:8000` (see the backend repo's
+the same time in separate terminals: the backend on `http://localhost:8000` (see the backend repo's
 `docs/dev.md`) and this app on `http://localhost:4200` (`npm start`). The backend's CORS
 configuration already allows that origin, so no extra setup is needed.
 
 The backend base URL is not hard-coded — it comes from `src/environments/environment.development.ts`
-(`apiBaseUrl: 'http://127.0.0.1:8000'`), which Angular's `fileReplacements` swaps in automatically
+(`apiBaseUrl: 'http://localhost:8000'`), which Angular's `fileReplacements` swaps in automatically
 for the `development` build configuration used by `npm start`. If the backend runs on a different
 host or port locally, update that file. If the backend is not running, the page still loads but
 shows the "Loading posts…" / error state from `post-list.html` instead of any posts. See

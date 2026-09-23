@@ -7,12 +7,13 @@ export type VoteDirection = 'up' | 'down';
 /**
  * A single post as the frontend models it.
  *
- * This shape matches the backend's post payload exactly (see
- * `docs/design.md`), with one frontend-only addition: `userVote`, a
- * purely cosmetic, client-side record of this browser's own vote so the UI
- * can render a pressed state. The backend has no per-user vote tracking (no
- * auth yet), so `userVote` is never sent back to it and does not support
- * "undo by clicking again" — each click always registers one vote.
+ * This shape matches the backend's post payload (see `docs/design.md`),
+ * including `userVote`: the backend derives this from an HTTP-only
+ * `voter_id` cookie (set automatically on the first posts request) and
+ * returns it on every post so the UI can render a pressed state. Voting is a
+ * per-voter toggle on the backend — clicking the same direction again undoes
+ * it, and clicking the opposite direction switches it — not "one vote per
+ * click"; see `docs/design.md#api-endpoints` in the backend repo.
  */
 export interface Post {
   /** Unique identifier, assigned by the backend. */

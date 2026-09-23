@@ -155,7 +155,7 @@ Day-to-day execution steps (pull, branch, commit, push, merge) are documented in
 ## CI/CD
 
 - Pipeline is defined in `.gitlab-ci.yml`.
-- Runs automatically on every push to `main`.
+- Runs automatically on every push, to any branch (no `rules`/`only`/`except` restricting it to `main` yet — GitLab's default pipeline trigger behavior).
 - Active stage(s): `build`, `lint`, `type-check`, `test`, `e2e`
 - CI builds the production bundle, enforces ESLint and a non-mutating Prettier check, runs the
   TypeScript compiler, publishes Istanbul coverage reports (90% minimum, see

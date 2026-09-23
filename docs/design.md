@@ -265,10 +265,11 @@ Differences from a naive 1:1 mapping, kept deliberately for now:
   `crypto.randomUUID()` string, used before the backend was wired up).
 - **`createdAt`.** Removed. Ordering is entirely server-side (`list_posts` returns newest first);
   the frontend no longer tracks or relies on a client-side timestamp.
-- **`userVote`.** Still frontend-only and now purely **cosmetic**: the backend has no voter
-  identity, so it cannot support undoing or switching a vote. Clicking upvote/downvote always
-  sends exactly one request; `userVote` only drives the pressed/highlighted button state and does
-  not gate or transform what is sent to the backend.
+- **`userVote`.** Server-derived, not client-only: the backend identifies the caller via a
+  `voter_id` cookie (set automatically, no login) and returns each post's `user_vote` for that
+  voter. Voting is a per-voter toggle — clicking the same direction again undoes the vote, clicking
+  the other direction switches it — and `userVote` in the frontend model is always the server's
+  answer from the response of the last create/list/vote call, not a client-side guess.
 - **`image_url` → `imageUrl`.** The backend returns `image_url` (snake_case, matching Python's
   default JSON serialization); the frontend maps this to `imageUrl` (camelCase, matching this
   project's TypeScript convention) explicitly in `PostsStateService.toPost()`. `PostDto` (in
@@ -286,7 +287,7 @@ is what `npm run docs` renders. The signatures below are the entry points worth 
 ```ts
 // src/application/context/posts/domain/post.model.ts
 
-/** Which way the current user has voted on a post (cosmetic only; not sent to the backend). */
+/** Which way the current voter (identified server-side by a `voter_id` cookie) has voted on a post. */
 export type VoteDirection = 'up' | 'down';
 
 /** A single post as the frontend models it, matching the backend's post payload. */
@@ -370,7 +371,18 @@ export class PostItem {
 ```ts
 // src/application/context/posts/ui/new-post-form.ts
 export class NewPostForm {
-  /** Hand a valid post to PostsStateService and reset the form. */
+  /** A user-facing message for the most recent client-side validation failure, or `null`. */
+  protected readonly formError: WritableSignal<string | null>;
+
+  /** Clear the current validation error message (dismissable error banner). */
+  protected dismissError(): void;
+
+  /**
+   * Validate (title required, ≤75 chars, content-or-image required), hand a
+   * valid post to PostsStateService, and reset the form — including the
+   * selected image and its `<input type="file">` — so the user can write
+   * another. Invalid submissions set formError instead of submitting.
+   */
   protected onSubmit(): void;
 }
 ```
@@ -415,12 +427,19 @@ to make a feature reachable.
 
 ### Posts feature
 
-Reachable at `/`. The user can write a post (title and content required, author and an image
-optional) and upvote or downvote any post in the feed. Every action is a real request to the
-backend; there is no client-side undo for a vote, since the backend does not track who voted. State
-lives in `PostsStateService`, which delegates every backend call to `PostsDataAccessService`;
-`PostList` renders the state (including loading and error states) and forwards vote events, and
-`PostItem` is purely presentational.
+Reachable at `/`. The user can write a post (title required, whitespace-trimmed and capped at 75
+characters; content is optional as long as an image is attached — at least one of the two is
+required; author optional, defaulting server-side to "anonymous") and upvote or downvote any post
+in the feed. Client-side validation failures (missing/too-long title, missing content-and-image) are
+shown as a dismissable error banner in `new-post-form.html`, requiring the user to click "Dismiss"
+rather than auto-hiding, so the message isn't missed. On successful submission the form — including
+the selected image and its file input — is reset so another post can be composed immediately. Voting
+is a per-voter toggle handled entirely by the backend (a `voter_id` cookie identifies the browser,
+with no login) — clicking the same direction again undoes the vote, clicking the other direction
+switches it, and the pressed button state (`userVote`) is whatever the backend's response says, not
+a purely client-side guess. State lives in `PostsStateService`, which delegates every backend call to
+`PostsDataAccessService`; `PostList` renders the state (including loading and error states) and
+forwards vote events, and `PostItem` is purely presentational.
 
 ### Application configuration
 
@@ -450,8 +469,8 @@ Build and tooling:
 - Node.js: 24.15 (the version used by CI); npm 12.0.2 via the `packageManager` field
 - TypeScript: 6.0
 - Angular CLI / build: 22.1.7
-- Vitest: 4.1 with jsdom 28 (unit test runner via `@angular/build:unit-test`)
-- `@vitest/coverage-istanbul`: 4.1 (coverage provider)
+- Vitest: `^4.0.8` pinned, resolves to 4.1.x, with jsdom `^28.0.0` (unit test runner via `@angular/build:unit-test`)
+- `@vitest/coverage-istanbul`: `^4.1.11` (coverage provider)
 - Playwright: 1.63 (end-to-end tests)
 - ESLint: 9.x with `angular-eslint` 22.5, `typescript-eslint` 8.70, `eslint-config-prettier` 10.1
 - Prettier: 3.x
