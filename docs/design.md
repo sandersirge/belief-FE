@@ -344,6 +344,9 @@ export class PostsStateService {
   /** Reload posts from the backend via PostsDataAccessService. Called once from the constructor. */
   refresh(): void;
 
+  /** Clear the current error message. Called when the user dismisses the error banner. */
+  dismissError(): void;
+
   /** Create a post via PostsDataAccessService and prepend the response. */
   createPost(title: string, content: string, author: string, image: File | null): void;
 

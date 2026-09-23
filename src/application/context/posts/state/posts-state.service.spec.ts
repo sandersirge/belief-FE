@@ -156,4 +156,14 @@ describe('PostsStateService', () => {
 
     expect(service.error()).toContain('Could not register your vote');
   });
+
+  it('should clear the error when dismissError is called', () => {
+    service.refresh();
+    httpMock.expectOne(postsUrl).error(new ProgressEvent('error'));
+    expect(service.error()).not.toBeNull();
+
+    service.dismissError();
+
+    expect(service.error()).toBeNull();
+  });
 });

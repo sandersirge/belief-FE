@@ -5,7 +5,10 @@
 }
 
 @if (postsState.error()) {
-  <p role="alert">{{ postsState.error() }}</p>
+  <div role="alert">
+    <p>{{ postsState.error() }}</p>
+    <button type="button" (click)="postsState.dismissError()">Dismiss</button>
+  </div>
 }
 
 @for (post of postsState.posts(); track post.id) {

@@ -77,6 +77,17 @@ export class PostsStateService {
   }
 
   /**
+   * Clear the current error message.
+   *
+   * Called when the user dismisses the error banner — errors are never
+   * auto-dismissed, so this is the only way one goes away without a new
+   * request overwriting it.
+   */
+  dismissError(): void {
+    this.errorState.set(null);
+  }
+
+  /**
    * Register an upvote on a post via the backend.
    *
    * @param id - The id of the post to upvote.
