@@ -7,8 +7,25 @@ import { expect, test } from '@playwright/test';
  *
  * Keep this suite minimal — it verifies that a deployment came up correctly, not
  * that features behave correctly. Feature behavior belongs in the other e2e specs.
+ *
+ * The app calls the backend at startup (`PostsStateService` loads posts as soon as
+ * it's constructed), so — like `posts.spec.ts` — every test here mocks that request.
+ * Without it, a `@smoke` run against an environment with no backend up would log a
+ * `net::ERR_CONNECTION_REFUSED` console error for the failed request and fail the
+ * "no console errors" check below for a reason that has nothing to do with whether
+ * the frontend shell itself came up correctly.
  */
 test.describe('smoke', { tag: '@smoke' }, () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/posts', async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({ json: [] });
+    });
+  });
+
   test('serves the application shell', async ({ page }) => {
     const response = await page.goto('/');
 
