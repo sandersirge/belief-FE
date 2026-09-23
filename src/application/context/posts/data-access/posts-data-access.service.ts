@@ -18,6 +18,8 @@ export interface PostDto {
   downvotes: number;
   /** URL of the post's attached image, or `null` if none was uploaded. */
   image_url: string | null;
+  /** The current voter's vote on this post, or `null` if they haven't voted. */
+  user_vote: 'up' | 'down' | null;
 }
 
 /**
@@ -37,7 +39,7 @@ export class PostsDataAccessService {
 
   /** `GET /posts` — all posts, newest first. */
   getPosts() {
-    return this.http.get<PostDto[]>(this.postsUrl);
+    return this.http.get<PostDto[]>(this.postsUrl, { withCredentials: true });
   }
 
   /**
@@ -57,7 +59,7 @@ export class PostsDataAccessService {
     if (image) {
       formData.append('image', image);
     }
-    return this.http.post<PostDto>(this.postsUrl, formData);
+    return this.http.post<PostDto>(this.postsUrl, formData, { withCredentials: true });
   }
 
   /**
@@ -66,7 +68,7 @@ export class PostsDataAccessService {
    * @param id - The id of the post to upvote.
    */
   upvote(id: number) {
-    return this.http.post<PostDto>(`${this.postsUrl}/${id}/upvote`, {});
+    return this.http.post<PostDto>(`${this.postsUrl}/${id}/upvote`, {}, { withCredentials: true });
   }
 
   /**
@@ -75,6 +77,10 @@ export class PostsDataAccessService {
    * @param id - The id of the post to downvote.
    */
   downvote(id: number) {
-    return this.http.post<PostDto>(`${this.postsUrl}/${id}/downvote`, {});
+    return this.http.post<PostDto>(
+      `${this.postsUrl}/${id}/downvote`,
+      {},
+      { withCredentials: true },
+    );
   }
 }

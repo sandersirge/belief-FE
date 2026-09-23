@@ -5,5 +5,5 @@
 export const environment = {
   production: false,
   /** The backend's local dev server, started with `uvicorn main:app --reload`. */
-  apiBaseUrl: 'http://127.0.0.1:8000',
+  apiBaseUrl: 'http://localhost:8000',
 };
