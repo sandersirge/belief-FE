@@ -96,11 +96,6 @@ export class PostsStateService {
     this.vote(id, 'up');
   }
 
-  /**
-   * Register a downvote on a post via the backend.
-   *
-   * @param id - The id of the post to downvote.
-   */
   downvote(id: number): void {
     this.vote(id, 'down');
   }
@@ -121,9 +116,7 @@ export class PostsStateService {
     request.subscribe({
       next: (updated) => {
         this.postsState.update((posts) =>
-          posts.map((post) =>
-            post.id === id ? { ...this.toPost(updated), userVote: direction } : post,
-          ),
+          posts.map((post) => (post.id === id ? this.toPost(updated) : post)),
         );
       },
       error: () => {
@@ -134,6 +127,6 @@ export class PostsStateService {
 
   /** Convert a backend post payload into the frontend's {@link Post} shape. */
   private toPost(dto: PostDto): Post {
-    return { ...dto, imageUrl: dto.image_url, userVote: null };
+    return { ...dto, imageUrl: dto.image_url, userVote: dto.user_vote };
   }
 }

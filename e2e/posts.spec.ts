@@ -4,14 +4,19 @@ import { expect, type Page, test } from '@playwright/test';
  * Feature-level e2e coverage for the posts feature (`src/application/context/posts/`).
  *
  * The dev server (`npm start`) is configured to call the backend at
- * `http://127.0.0.1:8000` (see `src/environments/environment.development.ts`), but these
+ * `http://localhost:8000` (see `src/environments/environment.development.ts`), but these
  * tests must run in CI without a real backend instance. Every test therefore intercepts
  * that origin with `page.route` and serves fixture responses, so the suite is deterministic
  * and independent of `../../BE` being up. This mirrors how the backend's own integration
  * tests stub external collaborators rather than relying on a live dependency.
+ *
+ * Because the frontend now sends `withCredentials: true`, every cross-origin request
+ * triggers a CORS preflight (`OPTIONS`) before the real request, and every mocked response
+ * (including the preflight's) must carry CORS headers or the browser rejects it — a plain
+ * mocked JSON body isn't enough on its own.
  */
 
-const BACKEND_ORIGIN = 'http://127.0.0.1:8000';
+const BACKEND_ORIGIN = 'http://localhost:8000';
 
 interface PostFixture {
   id: number;
@@ -21,6 +26,29 @@ interface PostFixture {
   upvotes: number;
   downvotes: number;
   image_url: string | null;
+  user_vote?: 'up' | 'down' | null;
+}
+
+/** CORS headers every mocked response (preflight or real) must carry. */
+function corsHeaders(route: Parameters<Parameters<Page['route']>[1]>[0]): Record<string, string> {
+  const origin = route.request().headers()['origin'] ?? '*';
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Credentials': 'true',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+  };
+}
+
+/** Registers the CORS preflight handler for every request to `BACKEND_ORIGIN`. */
+async function mockCorsPreflight(page: Page): Promise<void> {
+  await page.route(`${BACKEND_ORIGIN}/**`, async (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: corsHeaders(route) });
+      return;
+    }
+    await route.fallback();
+  });
 }
 
 /** Intercepts `GET {BACKEND_ORIGIN}/posts` and returns `posts` as the JSON body. */
@@ -30,7 +58,7 @@ async function mockGetPosts(page: Page, posts: PostFixture[]): Promise<void> {
       await route.fallback();
       return;
     }
-    await route.fulfill({ json: posts });
+    await route.fulfill({ json: posts, headers: corsHeaders(route) });
   });
 }
 
@@ -41,7 +69,11 @@ async function mockGetPostsFailure(page: Page): Promise<void> {
       await route.fallback();
       return;
     }
-    await route.fulfill({ status: 500, json: { detail: 'Internal Server Error' } });
+    await route.fulfill({
+      status: 500,
+      json: { detail: 'Internal Server Error' },
+      headers: corsHeaders(route),
+    });
   });
 }
 
@@ -52,7 +84,7 @@ async function mockCreatePost(page: Page, created: PostFixture): Promise<void> {
       await route.fallback();
       return;
     }
-    await route.fulfill({ json: created });
+    await route.fulfill({ json: created, headers: corsHeaders(route) });
   });
 }
 
@@ -64,11 +96,19 @@ async function mockVote(
   updated: PostFixture,
 ): Promise<void> {
   await page.route(`${BACKEND_ORIGIN}/posts/${id}/${direction}`, async (route) => {
-    await route.fulfill({ json: updated });
+    if (route.request().method() !== 'POST') {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({ json: updated, headers: corsHeaders(route) });
   });
 }
 
 test.describe('posts feature', () => {
+  test.beforeEach(async ({ page }) => {
+    await mockCorsPreflight(page);
+  });
+
   test('renders posts loaded from the backend', async ({ page }) => {
     await mockGetPosts(page, [
       {
@@ -79,6 +119,7 @@ test.describe('posts feature', () => {
         upvotes: 3,
         downvotes: 1,
         image_url: null,
+        user_vote: null,
       },
       {
         id: 2,
@@ -88,6 +129,7 @@ test.describe('posts feature', () => {
         upvotes: 0,
         downvotes: 0,
         image_url: null,
+        user_vote: null,
       },
     ]);
 
@@ -117,6 +159,7 @@ test.describe('posts feature', () => {
         upvotes: 0,
         downvotes: 0,
         image_url: null,
+        user_vote: null,
       },
     ]);
     await mockCreatePost(page, {
@@ -127,6 +170,7 @@ test.describe('posts feature', () => {
       upvotes: 0,
       downvotes: 0,
       image_url: null,
+      user_vote: null,
     });
 
     await page.goto('/');
@@ -170,6 +214,7 @@ test.describe('posts feature', () => {
         upvotes: 0,
         downvotes: 0,
         image_url: null,
+        user_vote: null,
       },
     ]);
     await mockVote(page, 1, 'upvote', {
@@ -180,6 +225,7 @@ test.describe('posts feature', () => {
       upvotes: 1,
       downvotes: 0,
       image_url: null,
+      user_vote: 'up',
     });
 
     await page.goto('/');
@@ -202,6 +248,7 @@ test.describe('posts feature', () => {
         upvotes: 0,
         downvotes: 0,
         image_url: null,
+        user_vote: null,
       },
     ]);
     await mockVote(page, 1, 'downvote', {
@@ -212,6 +259,7 @@ test.describe('posts feature', () => {
       upvotes: 0,
       downvotes: 1,
       image_url: null,
+      user_vote: 'down',
     });
 
     await page.goto('/');
@@ -234,10 +282,19 @@ test.describe('posts feature', () => {
         upvotes: 0,
         downvotes: 0,
         image_url: null,
+        user_vote: null,
       },
     ]);
     await page.route(`${BACKEND_ORIGIN}/posts/1/upvote`, async (route) => {
-      await route.fulfill({ status: 500, json: { detail: 'Internal Server Error' } });
+      if (route.request().method() !== 'POST') {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 500,
+        json: { detail: 'Internal Server Error' },
+        headers: corsHeaders(route),
+      });
     });
 
     await page.goto('/');

@@ -91,6 +91,7 @@ describe('PostsStateService', () => {
       upvotes: 0,
       downvotes: 0,
       image_url: null,
+      user_vote: null,
     });
 
     service.upvote(1);
@@ -104,6 +105,7 @@ describe('PostsStateService', () => {
       upvotes: 1,
       downvotes: 0,
       image_url: null,
+      user_vote: 'up',
     });
 
     expect(service.posts()[0].upvotes).toBe(1);
@@ -120,6 +122,7 @@ describe('PostsStateService', () => {
       upvotes: 0,
       downvotes: 0,
       image_url: null,
+      user_vote: null,
     });
 
     service.downvote(1);
@@ -133,6 +136,7 @@ describe('PostsStateService', () => {
       upvotes: 0,
       downvotes: 1,
       image_url: null,
+      user_vote: 'down',
     });
 
     expect(service.posts()[0].downvotes).toBe(1);
