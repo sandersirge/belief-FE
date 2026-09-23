@@ -83,21 +83,7 @@ describe('NewPostForm', () => {
     expect(service.posts()[0].author).toBe('anonymous');
   });
 
-  it('should not submit when content is blank', () => {
-    const fixture = TestBed.createComponent(NewPostForm);
-    const service = TestBed.inject(PostsStateService);
-    httpMock = TestBed.inject(HttpTestingController);
-    httpMock.expectOne(postsUrl).flush([]);
-    fixture.detectChanges();
-
-    const author: HTMLInputElement = fixture.nativeElement.querySelector('#author');
-    setValue(author, 'Alice');
-
-    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
-
-    expect(service.posts().length).toBe(0);
-  });
-  it('should not submit when title is blank', () => {
+  it('should not submit and show a dismissable error when title is blank', () => {
     const fixture = TestBed.createComponent(NewPostForm);
     const service = TestBed.inject(PostsStateService);
     httpMock = TestBed.inject(HttpTestingController);
@@ -108,7 +94,113 @@ describe('NewPostForm', () => {
     setValue(content, 'hello world');
 
     fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
 
     expect(service.posts().length).toBe(0);
+    const alert: HTMLElement = fixture.nativeElement.querySelector('[role="alert"]');
+    expect(alert.textContent).toContain('Title is required.');
+
+    const dismissButton: HTMLButtonElement = alert.querySelector('button')!;
+    dismissButton.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('should not submit and show a dismissable error when title exceeds 75 characters', () => {
+    const fixture = TestBed.createComponent(NewPostForm);
+    const service = TestBed.inject(PostsStateService);
+    httpMock = TestBed.inject(HttpTestingController);
+    httpMock.expectOne(postsUrl).flush([]);
+    fixture.detectChanges();
+
+    const title: HTMLInputElement = fixture.nativeElement.querySelector('#title');
+    const content: HTMLTextAreaElement = fixture.nativeElement.querySelector('#content');
+    setValue(title, 'a'.repeat(76));
+    setValue(content, 'hello world');
+
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(service.posts().length).toBe(0);
+    const alert: HTMLElement = fixture.nativeElement.querySelector('[role="alert"]');
+    expect(alert.textContent).toContain('Title must be at most 75 characters.');
+  });
+
+  it('should not submit and show a dismissable error when both content and image are missing', () => {
+    const fixture = TestBed.createComponent(NewPostForm);
+    const service = TestBed.inject(PostsStateService);
+    httpMock = TestBed.inject(HttpTestingController);
+    httpMock.expectOne(postsUrl).flush([]);
+    fixture.detectChanges();
+
+    const title: HTMLInputElement = fixture.nativeElement.querySelector('#title');
+    setValue(title, 'My title');
+
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(service.posts().length).toBe(0);
+    const alert: HTMLElement = fixture.nativeElement.querySelector('[role="alert"]');
+    expect(alert.textContent).toContain('Either content or an image is required.');
+  });
+
+  it('should allow submitting with only an image and no content', () => {
+    const fixture = TestBed.createComponent(NewPostForm);
+    const service = TestBed.inject(PostsStateService);
+    httpMock = TestBed.inject(HttpTestingController);
+    httpMock.expectOne(postsUrl).flush([]);
+    fixture.detectChanges();
+
+    const title: HTMLInputElement = fixture.nativeElement.querySelector('#title');
+    setValue(title, 'My title');
+
+    const imageInput: HTMLInputElement = fixture.nativeElement.querySelector('#image');
+    const file = new File(['fake-image-bytes'], 'test.png', { type: 'image/png' });
+    Object.defineProperty(imageInput, 'files', { value: [file] });
+    imageInput.dispatchEvent(new Event('change'));
+
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
+    httpMock.expectOne(postsUrl).flush({
+      id: 1,
+      title: 'My title',
+      content: '',
+      author: 'anonymous',
+      upvotes: 0,
+      downvotes: 0,
+      image_url: '/uploads/posts/test.png',
+    });
+
+    expect(service.posts().length).toBe(1);
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('should clear the image input after a successful submit', () => {
+    const fixture = TestBed.createComponent(NewPostForm);
+    httpMock = TestBed.inject(HttpTestingController);
+    httpMock.expectOne(postsUrl).flush([]);
+    fixture.detectChanges();
+
+    const title: HTMLInputElement = fixture.nativeElement.querySelector('#title');
+    const content: HTMLTextAreaElement = fixture.nativeElement.querySelector('#content');
+    setValue(title, 'My title');
+    setValue(content, 'hello world');
+
+    const imageInput: HTMLInputElement = fixture.nativeElement.querySelector('#image');
+    const file = new File(['fake-image-bytes'], 'test.png', { type: 'image/png' });
+    Object.defineProperty(imageInput, 'files', { value: [file], configurable: true });
+    imageInput.dispatchEvent(new Event('change'));
+
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
+    httpMock.expectOne(postsUrl).flush({
+      id: 1,
+      title: 'My title',
+      content: 'hello world',
+      author: 'anonymous',
+      upvotes: 0,
+      downvotes: 0,
+      image_url: '/uploads/posts/test.png',
+    });
+
+    expect(imageInput.value).toBe('');
   });
 });

@@ -1,7 +1,13 @@
 <form [formGroup]="postForm" (ngSubmit)="onSubmit()">
+  @if (formError()) {
+    <div role="alert">
+      <p>{{ formError() }}</p>
+      <button type="button" (click)="dismissError()">Dismiss</button>
+    </div>
+  }
   <div>
     <label for="title">Title</label>
-    <input id="title" type="text" formControlName="title" />
+    <input id="title" type="text" formControlName="title" [maxlength]="titleMaxLength" />
   </div>
   <div>
     <label for="content">What's on your mind?</label>
@@ -15,6 +21,7 @@
     <label for="image">Image (optional)</label>
     <input
       id="image"
+      #imageInput
       type="file"
       accept="image/png, image/jpeg, image/webp, image/gif"
       (change)="onImageSelected($event)"
