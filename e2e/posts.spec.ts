@@ -15,10 +15,12 @@ const BACKEND_ORIGIN = 'http://127.0.0.1:8000';
 
 interface PostFixture {
   id: number;
+  title: string;
   content: string;
   author: string;
   upvotes: number;
   downvotes: number;
+  image_url: string | null;
 }
 
 /** Intercepts `GET {BACKEND_ORIGIN}/posts` and returns `posts` as the JSON body. */
@@ -69,8 +71,24 @@ async function mockVote(
 test.describe('posts feature', () => {
   test('renders posts loaded from the backend', async ({ page }) => {
     await mockGetPosts(page, [
-      { id: 1, content: 'First post', author: 'ada', upvotes: 3, downvotes: 1 },
-      { id: 2, content: 'Second post', author: 'anonymous', upvotes: 0, downvotes: 0 },
+      {
+        id: 1,
+        title: 'Title one',
+        content: 'First post',
+        author: 'ada',
+        upvotes: 3,
+        downvotes: 1,
+        image_url: null,
+      },
+      {
+        id: 2,
+        title: 'Title two',
+        content: 'Second post',
+        author: 'anonymous',
+        upvotes: 0,
+        downvotes: 0,
+        image_url: null,
+      },
     ]);
 
     await page.goto('/');
@@ -91,29 +109,40 @@ test.describe('posts feature', () => {
 
   test('creates a new post and prepends it to the list', async ({ page }) => {
     await mockGetPosts(page, [
-      { id: 1, content: 'Existing post', author: 'ada', upvotes: 0, downvotes: 0 },
+      {
+        id: 1,
+        title: 'Existing title',
+        content: 'Existing post',
+        author: 'ada',
+        upvotes: 0,
+        downvotes: 0,
+        image_url: null,
+      },
     ]);
     await mockCreatePost(page, {
       id: 2,
+      title: 'Brand new title',
       content: 'Brand new post',
       author: 'grace',
       upvotes: 0,
       downvotes: 0,
+      image_url: null,
     });
 
     await page.goto('/');
     await expect(page.getByText('Existing post')).toBeVisible();
 
+    await page.getByLabel('Title').fill('Brand new title');
     await page.getByLabel("What's on your mind?").fill('Brand new post');
     await page.getByLabel('Name (optional)').fill('grace');
     await page.getByRole('button', { name: 'Post' }).click();
 
     const posts = page.locator('article');
+    await expect(posts.first()).toContainText('Brand new title');
     await expect(posts.first()).toContainText('Brand new post');
     await expect(posts.first()).toContainText('grace');
     await expect(page.getByLabel("What's on your mind?")).toHaveValue('');
   });
-
   test('ignores submission when the post content is blank', async ({ page }) => {
     let createRequests = 0;
     await mockGetPosts(page, []);
@@ -133,14 +162,24 @@ test.describe('posts feature', () => {
 
   test('upvotes a post and updates the count and pressed state', async ({ page }) => {
     await mockGetPosts(page, [
-      { id: 1, content: 'Vote me up', author: 'ada', upvotes: 0, downvotes: 0 },
+      {
+        id: 1,
+        title: 'Title',
+        content: 'Vote me up',
+        author: 'ada',
+        upvotes: 0,
+        downvotes: 0,
+        image_url: null,
+      },
     ]);
     await mockVote(page, 1, 'upvote', {
       id: 1,
+      title: 'Title',
       content: 'Vote me up',
       author: 'ada',
       upvotes: 1,
       downvotes: 0,
+      image_url: null,
     });
 
     await page.goto('/');
@@ -155,14 +194,24 @@ test.describe('posts feature', () => {
 
   test('downvotes a post and updates the count and pressed state', async ({ page }) => {
     await mockGetPosts(page, [
-      { id: 1, content: 'Vote me down', author: 'ada', upvotes: 0, downvotes: 0 },
+      {
+        id: 1,
+        title: 'Title',
+        content: 'Vote me down',
+        author: 'ada',
+        upvotes: 0,
+        downvotes: 0,
+        image_url: null,
+      },
     ]);
     await mockVote(page, 1, 'downvote', {
       id: 1,
+      title: 'Title',
       content: 'Vote me down',
       author: 'ada',
       upvotes: 0,
       downvotes: 1,
+      image_url: null,
     });
 
     await page.goto('/');
@@ -177,7 +226,15 @@ test.describe('posts feature', () => {
 
   test('shows a friendly message when a vote fails', async ({ page }) => {
     await mockGetPosts(page, [
-      { id: 1, content: 'Vote me up', author: 'ada', upvotes: 0, downvotes: 0 },
+      {
+        id: 1,
+        title: 'Title',
+        content: 'Vote me up',
+        author: 'ada',
+        upvotes: 0,
+        downvotes: 0,
+        image_url: null,
+      },
     ]);
     await page.route(`${BACKEND_ORIGIN}/posts/1/upvote`, async (route) => {
       await route.fulfill({ status: 500, json: { detail: 'Internal Server Error' } });

@@ -1,4 +1,8 @@
 <article>
+  <h3>{{ post().title }}</h3>
+  @if (post().imageUrl) {
+    <img [src]="post().imageUrl" [alt]="post().title" />
+  }
   <p>{{ post().content }}</p>
   <p>— {{ post().author }}</p>
   <div class="votes">

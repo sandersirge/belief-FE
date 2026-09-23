@@ -31,7 +31,17 @@ describe('PostsStateService', () => {
     service.refresh();
     const req = httpMock.expectOne(postsUrl);
     expect(req.request.method).toBe('GET');
-    req.flush([{ id: 1, content: 'hello world', author: 'Alice', upvotes: 0, downvotes: 0 }]);
+    req.flush([
+      {
+        id: 1,
+        title: 'Title',
+        content: 'hello world',
+        author: 'Alice',
+        upvotes: 0,
+        downvotes: 0,
+        image_url: null,
+      },
+    ]);
 
     expect(service.posts().length).toBe(1);
     expect(service.posts()[0].author).toBe('Alice');
@@ -46,61 +56,114 @@ describe('PostsStateService', () => {
   });
 
   it('should create a post via POST /posts and prepend it', () => {
-    service.createPost('hello world', 'Alice');
+    service.createPost('Title', 'hello world', 'Alice', null);
     const req = httpMock.expectOne(postsUrl);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ content: 'hello world', author: 'Alice' });
-    req.flush({ id: 1, content: 'hello world', author: 'Alice', upvotes: 0, downvotes: 0 });
+    expect(req.request.body).toBeInstanceOf(FormData);
+    req.flush({
+      id: 1,
+      title: 'Title',
+      content: 'hello world',
+      author: 'Alice',
+      upvotes: 0,
+      downvotes: 0,
+      image_url: null,
+    });
 
     expect(service.posts()[0].author).toBe('Alice');
+    expect(service.posts()[0].title).toBe('Title');
   });
 
   it('should set an error message when creating a post fails', () => {
-    service.createPost('hello world', 'Alice');
+    service.createPost('Title', 'hello world', 'Alice', null);
     httpMock.expectOne(postsUrl).error(new ProgressEvent('error'));
 
     expect(service.error()).toContain('Could not create the post');
   });
 
   it('should upvote via POST /posts/{id}/upvote and use the server response', () => {
-    service.createPost('hello world', 'Alice');
-    httpMock
-      .expectOne(postsUrl)
-      .flush({ id: 1, content: 'hello world', author: 'Alice', upvotes: 0, downvotes: 0 });
+    service.createPost('Title', 'hello world', 'Alice', null);
+    httpMock.expectOne(postsUrl).flush({
+      id: 1,
+      title: 'Title',
+      content: 'hello world',
+      author: 'Alice',
+      upvotes: 0,
+      downvotes: 0,
+      image_url: null,
+    });
 
     service.upvote(1);
     const req = httpMock.expectOne(`${postsUrl}/1/upvote`);
     expect(req.request.method).toBe('POST');
-    req.flush({ id: 1, content: 'hello world', author: 'Alice', upvotes: 1, downvotes: 0 });
+    req.flush({
+      id: 1,
+      title: 'Title',
+      content: 'hello world',
+      author: 'Alice',
+      upvotes: 1,
+      downvotes: 0,
+      image_url: null,
+    });
 
     expect(service.posts()[0].upvotes).toBe(1);
     expect(service.posts()[0].userVote).toBe('up');
   });
 
   it('should downvote via POST /posts/{id}/downvote and use the server response', () => {
-    service.createPost('hello world', 'Alice');
-    httpMock
-      .expectOne(postsUrl)
-      .flush({ id: 1, content: 'hello world', author: 'Alice', upvotes: 0, downvotes: 0 });
+    service.createPost('Title', 'hello world', 'Alice', null);
+    httpMock.expectOne(postsUrl).flush({
+      id: 1,
+      title: 'Title',
+      content: 'hello world',
+      author: 'Alice',
+      upvotes: 0,
+      downvotes: 0,
+      image_url: null,
+    });
 
     service.downvote(1);
     const req = httpMock.expectOne(`${postsUrl}/1/downvote`);
     expect(req.request.method).toBe('POST');
-    req.flush({ id: 1, content: 'hello world', author: 'Alice', upvotes: 0, downvotes: 1 });
+    req.flush({
+      id: 1,
+      title: 'Title',
+      content: 'hello world',
+      author: 'Alice',
+      upvotes: 0,
+      downvotes: 1,
+      image_url: null,
+    });
 
     expect(service.posts()[0].downvotes).toBe(1);
     expect(service.posts()[0].userVote).toBe('down');
   });
 
   it('should set an error message when voting fails', () => {
-    service.createPost('hello world', 'Alice');
-    httpMock
-      .expectOne(postsUrl)
-      .flush({ id: 1, content: 'hello world', author: 'Alice', upvotes: 0, downvotes: 0 });
+    service.createPost('Title', 'hello world', 'Alice', null);
+    httpMock.expectOne(postsUrl).flush({
+      id: 1,
+      title: 'Title',
+      content: 'hello world',
+      author: 'Alice',
+      upvotes: 0,
+      downvotes: 0,
+      image_url: null,
+    });
 
     service.upvote(1);
     httpMock.expectOne(`${postsUrl}/1/upvote`).error(new ProgressEvent('error'));
 
     expect(service.error()).toContain('Could not register your vote');
+  });
+
+  it('should clear the error when dismissError is called', () => {
+    service.refresh();
+    httpMock.expectOne(postsUrl).error(new ProgressEvent('error'));
+    expect(service.error()).not.toBeNull();
+
+    service.dismissError();
+
+    expect(service.error()).toBeNull();
   });
 });

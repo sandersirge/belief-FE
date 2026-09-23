@@ -6,6 +6,8 @@ import { environment } from '../../../../environments/environment';
 export interface PostDto {
   /** Unique identifier, assigned by the backend. */
   id: number;
+  /** The post's title, exactly as the author typed it. */
+  title: string;
   /** The post's body text, exactly as the author typed it. */
   content: string;
   /** Display name of the author, or `'anonymous'` when none was supplied. */
@@ -14,6 +16,8 @@ export interface PostDto {
   upvotes: number;
   /** Number of downvotes the post has received. */
   downvotes: number;
+  /** URL of the post's attached image, or `null` if none was uploaded. */
+  image_url: string | null;
 }
 
 /**
@@ -39,12 +43,21 @@ export class PostsDataAccessService {
   /**
    * `POST /posts` — create a post.
    *
+   * @param title - The title of the post.
    * @param content - The body text of the post.
    * @param author - Display name of the author. Blank or whitespace-only
    *   values are defaulted to `'anonymous'` by the backend, not here.
+   * @param image - An optional image file to attach to the post.
    */
-  createPost(content: string, author: string) {
-    return this.http.post<PostDto>(this.postsUrl, { content, author });
+  createPost(title: string, content: string, author: string, image: File | null) {
+    const formData = new FormData();
+    formData.append('title', title);
+    formData.append('content', content);
+    formData.append('author', author);
+    if (image) {
+      formData.append('image', image);
+    }
+    return this.http.post<PostDto>(this.postsUrl, formData);
   }
 
   /**

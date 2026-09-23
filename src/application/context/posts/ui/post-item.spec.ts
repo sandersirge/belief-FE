@@ -5,7 +5,9 @@ import type { Post } from '../domain/post.model';
 describe('PostItem', () => {
   const post: Post = {
     id: 1,
+    title: 'Hello',
     content: 'hello world',
+    imageUrl: null,
     author: 'Alice',
     upvotes: 0,
     downvotes: 0,
@@ -52,5 +54,24 @@ describe('PostItem', () => {
     const fixture = setup({ userVote: 'up' });
     const [upButton] = fixture.nativeElement.querySelectorAll('button');
     expect(upButton.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('should render the post title', () => {
+    const fixture = setup();
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Hello');
+  });
+
+  it('should render an image when imageUrl is set', () => {
+    const fixture = setup({ imageUrl: '/uploads/posts/test.png' });
+    const img = fixture.nativeElement.querySelector('img');
+    expect(img).not.toBeNull();
+    expect(img.getAttribute('src')).toBe('/uploads/posts/test.png');
+  });
+
+  it('should not render an image when imageUrl is null', () => {
+    const fixture = setup();
+    const img = fixture.nativeElement.querySelector('img');
+    expect(img).toBeNull();
   });
 });

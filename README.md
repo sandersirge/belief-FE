@@ -75,7 +75,8 @@ AI (Claude) was used throughout this repository. Its use was as follows:
 - The initial Angular scaffold and the `package.json` / `package-lock.json` dependency pins.
 - The posts feature — `src/application/context/posts/` (`domain/post.model.ts`,
   `state/posts-state.service.ts`, `data-access/posts-data-access.service.ts`, `ui/post-list.ts`,
-  `ui/post-item.ts`, `ui/new-post-form.ts`) — and its unit tests.
+  `ui/post-item.ts`, `ui/new-post-form.ts`) — and its unit tests, including the later title/image
+  extension (`FormData` submission, `title`/`imageUrl` fields, and image rendering in `post-item`).
 - The application shell and composition root: `belief-shell.ts`, `belief-shell.html`,
   `belief-shell.config.ts`, `belief-shell.routes.ts`.
 - The Playwright end-to-end and `@smoke` suites (`e2e/`) and their configuration.
@@ -190,5 +191,5 @@ Day-to-day execution steps (pull, branch, commit, push, merge) are documented in
 - [x] Pre-commit checks — Husky + lint-staged (installed automatically by `npm install`)
 - [x] API documentation (Compodoc + TSDoc) — `npm run docs:serve`
 - [x] CI/CD pipeline (`build`, `lint`, `type-check`, `test`, `e2e` stages) — set up
-- [x] Backend API integration — `PostsStateService`/`PostsDataAccessService` call the real backend over HTTP (`GET/POST /posts`, upvote/downvote)
+- [x] Backend API integration — `PostsStateService`/`PostsDataAccessService` call the real backend over HTTP (`GET/POST /posts` with title + optional image, upvote/downvote)
 - [ ] SonarQube / SonarCloud — optional, not set up

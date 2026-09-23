@@ -17,8 +17,12 @@ export type VoteDirection = 'up' | 'down';
 export interface Post {
   /** Unique identifier, assigned by the backend. */
   id: number;
+  /** The post's title, exactly as the author typed it. */
+  title: string;
   /** The post's body text, exactly as the author typed it. */
   content: string;
+  /** URL of the post's attached image, or `null` if none was uploaded. */
+  imageUrl: string | null;
   /** Display name of the author, or `'anonymous'` when none was supplied. */
   author: string;
   /** Number of upvotes the post has received. */
