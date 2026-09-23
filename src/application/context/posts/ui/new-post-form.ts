@@ -26,21 +26,36 @@ export class NewPostForm {
 
   /** The post being composed. `nonNullable` keeps the raw value typed as `string`, not `string | null`. */
   protected readonly postForm = this.fb.nonNullable.group({
+    title: ['', Validators.required],
     content: ['', Validators.required],
     author: [''],
   });
+  /** The currently selected image file, or `null` if none has been chosen. */
+  protected selectedImage: File | null = null;
 
   /**
-   * Handle form submission: hand a valid post to the service and clear the form
-   * so the user can write another. Invalid submissions are ignored rather than
-   * throwing, since the template already blocks them.
+   * Store the file the user picked, if any.
+   *
+   * @param event - The file input's change event.
+   */
+  protected onImageSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.selectedImage = input.files?.[0] ?? null;
+  }
+
+  /**
+   * Handle form submission: hand a valid post to the service and clear the
+   * form (and selected image) so the user can write another. Invalid
+   * submissions are ignored rather than throwing, since the template already
+   * blocks them.
    */
   protected onSubmit(): void {
     if (this.postForm.invalid) {
       return;
     }
-    const { content, author } = this.postForm.getRawValue();
-    this.postsState.createPost(content, author);
+    const { title, content, author } = this.postForm.getRawValue();
+    this.postsState.createPost(title, content, author, this.selectedImage);
     this.postForm.reset();
+    this.selectedImage = null;
   }
 }
