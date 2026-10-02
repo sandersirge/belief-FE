@@ -1,11 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { NewPostForm } from './new-post-form';
+import { PostForm } from './post-form';
 import { PostsStateService } from '../state/posts-state.service';
 import { environment } from '../../../../environments/environment';
 
-describe('NewPostForm', () => {
+describe('PostForm', () => {
   let httpMock: HttpTestingController;
   const postsUrl = `${environment.apiBaseUrl}/posts`;
 
@@ -25,7 +25,7 @@ describe('NewPostForm', () => {
   }
 
   it('should create a post via the service on submit', () => {
-    const fixture = TestBed.createComponent(NewPostForm);
+    const fixture = TestBed.createComponent(PostForm);
     const service = TestBed.inject(PostsStateService);
     httpMock = TestBed.inject(HttpTestingController);
     httpMock.expectOne(postsUrl).flush([]); // initial load, no posts yet
@@ -55,7 +55,7 @@ describe('NewPostForm', () => {
   });
 
   it('should default author to anonymous when left blank', () => {
-    const fixture = TestBed.createComponent(NewPostForm);
+    const fixture = TestBed.createComponent(PostForm);
     const service = TestBed.inject(PostsStateService);
     httpMock = TestBed.inject(HttpTestingController);
     httpMock.expectOne(postsUrl).flush([]);
@@ -84,7 +84,7 @@ describe('NewPostForm', () => {
   });
 
   it('should not submit and show a dismissable error when title is blank', () => {
-    const fixture = TestBed.createComponent(NewPostForm);
+    const fixture = TestBed.createComponent(PostForm);
     const service = TestBed.inject(PostsStateService);
     httpMock = TestBed.inject(HttpTestingController);
     httpMock.expectOne(postsUrl).flush([]);
@@ -100,6 +100,12 @@ describe('NewPostForm', () => {
     const alert: HTMLElement = fixture.nativeElement.querySelector('[role="alert"]');
     expect(alert.textContent).toContain('Title is required.');
 
+    const titleInput: HTMLInputElement = fixture.nativeElement.querySelector('#title');
+    expect(titleInput.classList.contains('invalid')).toBe(true);
+    expect(fixture.nativeElement.querySelector('#title-error').textContent).toContain(
+      'Title is required.',
+    );
+
     const dismissButton: HTMLButtonElement = alert.querySelector('button')!;
     dismissButton.click();
     fixture.detectChanges();
@@ -107,7 +113,7 @@ describe('NewPostForm', () => {
   });
 
   it('should not submit and show a dismissable error when title exceeds 75 characters', () => {
-    const fixture = TestBed.createComponent(NewPostForm);
+    const fixture = TestBed.createComponent(PostForm);
     const service = TestBed.inject(PostsStateService);
     httpMock = TestBed.inject(HttpTestingController);
     httpMock.expectOne(postsUrl).flush([]);
@@ -127,7 +133,7 @@ describe('NewPostForm', () => {
   });
 
   it('should not submit and show a dismissable error when both content and image are missing', () => {
-    const fixture = TestBed.createComponent(NewPostForm);
+    const fixture = TestBed.createComponent(PostForm);
     const service = TestBed.inject(PostsStateService);
     httpMock = TestBed.inject(HttpTestingController);
     httpMock.expectOne(postsUrl).flush([]);
@@ -142,10 +148,55 @@ describe('NewPostForm', () => {
     expect(service.posts().length).toBe(0);
     const alert: HTMLElement = fixture.nativeElement.querySelector('[role="alert"]');
     expect(alert.textContent).toContain('Either content or an image is required.');
+
+    const contentField: HTMLTextAreaElement = fixture.nativeElement.querySelector('#content');
+    const imageField: HTMLInputElement = fixture.nativeElement.querySelector('#image');
+    expect(contentField.classList.contains('invalid')).toBe(true);
+    expect(imageField.classList.contains('invalid')).toBe(true);
+    expect(fixture.nativeElement.querySelector('#image-error').textContent).toContain(
+      'Content or image is required.',
+    );
+  });
+
+  it('should show one stacked, independently dismissable toast per failing validation rule', () => {
+    const fixture = TestBed.createComponent(PostForm);
+    const service = TestBed.inject(PostsStateService);
+    httpMock = TestBed.inject(HttpTestingController);
+    httpMock.expectOne(postsUrl).flush([]);
+    fixture.detectChanges();
+
+    // Title and content/image are both left blank, so both rules fail at once.
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(service.posts().length).toBe(0);
+    const alerts: NodeListOf<HTMLElement> =
+      fixture.nativeElement.querySelectorAll('[role="alert"]');
+    expect(alerts.length).toBe(2);
+    expect(alerts[0].textContent).toContain('Title is required.');
+    expect(alerts[1].textContent).toContain('Either content or an image is required.');
+
+    alerts[0].querySelector('button')!.click();
+    fixture.detectChanges();
+
+    const remaining: NodeListOf<HTMLElement> =
+      fixture.nativeElement.querySelectorAll('[role="alert"]');
+    expect(remaining.length).toBe(1);
+    expect(remaining[0].textContent).toContain('Either content or an image is required.');
+  });
+
+  it('should always render a required asterisk next to title, content, and image', () => {
+    const fixture = TestBed.createComponent(PostForm);
+    httpMock = TestBed.inject(HttpTestingController);
+    httpMock.expectOne(postsUrl).flush([]);
+    fixture.detectChanges();
+
+    const requiredMarkers = fixture.nativeElement.querySelectorAll('.required');
+    expect(requiredMarkers.length).toBe(3);
   });
 
   it('should allow submitting with only an image and no content', () => {
-    const fixture = TestBed.createComponent(NewPostForm);
+    const fixture = TestBed.createComponent(PostForm);
     const service = TestBed.inject(PostsStateService);
     httpMock = TestBed.inject(HttpTestingController);
     httpMock.expectOne(postsUrl).flush([]);
@@ -175,7 +226,7 @@ describe('NewPostForm', () => {
   });
 
   it('should clear the image input after a successful submit', () => {
-    const fixture = TestBed.createComponent(NewPostForm);
+    const fixture = TestBed.createComponent(PostForm);
     httpMock = TestBed.inject(HttpTestingController);
     httpMock.expectOne(postsUrl).flush([]);
     fixture.detectChanges();

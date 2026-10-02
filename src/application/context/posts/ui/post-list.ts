@@ -1,7 +1,8 @@
 import { Component, inject } from '@angular/core';
 import { PostsStateService } from '../state/posts-state.service';
 import { PostItem } from './post-item';
-import { NewPostForm } from './new-post-form';
+import { PostForm } from './post-form';
+import { ErrorToast } from '../../../shared/ui/error-toast/error-toast';
 
 /**
  * Routed container for the posts feature.
@@ -13,7 +14,8 @@ import { NewPostForm } from './new-post-form';
  */
 @Component({
   selector: 'app-post-list',
-  imports: [PostItem, NewPostForm],
+  imports: [PostItem, PostForm, ErrorToast],
+  styleUrl: './post-list.scss',
   templateUrl: './post-list.html',
 })
 export class PostList {

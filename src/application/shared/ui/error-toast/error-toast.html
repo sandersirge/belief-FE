@@ -1,0 +1,6 @@
+@for (text of messages(); track $index) {
+  <div class="error-toast" role="alert" [style.bottom.rem]="1 + (baseOffset() + $index) * 8">
+    <p>{{ text }}</p>
+    <button type="button" (click)="dismissed.emit($index)">Dismiss</button>
+  </div>
+}

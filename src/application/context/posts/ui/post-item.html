@@ -1,24 +1,26 @@
 <article>
-  <h3>{{ post().title }}</h3>
+  <h3 class="title">{{ post().title }}</h3>
   @if (post().imageUrl) {
-    <img [src]="post().imageUrl" [alt]="post().title" />
+    <img class="post-image" [src]="post().imageUrl" [alt]="post().title" />
   }
-  <p>{{ post().content }}</p>
-  <p>— {{ post().author }}</p>
-  <div class="votes">
-    <button
-      type="button"
-      [attr.aria-pressed]="post().userVote === 'up'"
-      (click)="upvote.emit(post().id)"
-    >
-      👍 {{ post().upvotes }}
-    </button>
-    <button
-      type="button"
-      [attr.aria-pressed]="post().userVote === 'down'"
-      (click)="downvote.emit(post().id)"
-    >
-      👎 {{ post().downvotes }}
-    </button>
+  <div class="details">
+    <p class="content">{{ post().content }}</p>
+    <p class="author">— {{ post().author }}</p>
+    <div class="votes">
+      <button
+        type="button"
+        [attr.aria-pressed]="post().userVote === 'up'"
+        (click)="upvote.emit(post().id)"
+      >
+        👍 {{ post().upvotes }}
+      </button>
+      <button
+        type="button"
+        [attr.aria-pressed]="post().userVote === 'down'"
+        (click)="downvote.emit(post().id)"
+      >
+        👎 {{ post().downvotes }}
+      </button>
+    </div>
   </div>
 </article>

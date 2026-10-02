@@ -55,6 +55,13 @@ src/
     belief-shell.spec.ts          # unit tests for the root component
     belief-shell.config.spec.ts   # unit tests for the provider configuration
     belief-shell.routes.spec.ts   # unit tests for the route table
+    shared/
+      ui/
+        error-toast/
+          error-toast.ts          # dismissable toast, fixed bottom-right (form + backend errors)
+          error-toast.html
+          error-toast.scss
+          error-toast.spec.ts
     context/
       posts/                       # posts feature (lazily loaded at the '' route)
         domain/
@@ -68,21 +75,22 @@ src/
         ui/
           post-list.ts        # routed container: form + feed, wires vote events
           post-list.html       # post-list template (includes loading/error UI)
+          post-list.scss       # post-list block styling (form/posts section surfaces)
           post-list.spec.ts
           post-item.ts        # presentational single post with vote buttons
           post-item.html       # post-item template
-          post-item.scss       # post-item styles
+          post-item.scss       # post-item styles (card surface + hover/focus glow)
           post-item.spec.ts
-          new-post-form.ts    # reactive form for composing a post
-          new-post-form.html   # form template
-          new-post-form.scss   # form styles
-          new-post-form.spec.ts
+          post-form.ts         # reactive form for composing a post
+          post-form.html        # form template
+          post-form.scss        # form styles (field validation + hover/focus glow)
+          post-form.spec.ts
   environments/
     environment.ts             # production defaults (same-origin API base URL)
     environment.development.ts # dev override (http://127.0.0.1:8000), swapped in via fileReplacements
   belief-app.html            # document shell
   belief-app.ts               # bootstrap entry point
-  belief-app.scss             # global styles
+  belief-app.scss             # global styles + design tokens (navy/cyan palette as CSS custom properties)
 public/                     # static assets copied verbatim into the build
 e2e/
   app.spec.ts               # application shell end-to-end specs
@@ -105,10 +113,18 @@ responsibility layers inspired by the backend's hexagonal `core / adapter / appl
 - **`data-access/`** — the only place that talks to the backend (`posts-data-access.service.ts`,
   `PostsDataAccessService`), built on `HttpClient`. Used exclusively by `state/`.
 - **`ui/`** — the routed container and presentational components (`post-list.*`, `post-item.*`,
-  `new-post-form.*`). Components never call `HttpClient` directly — they inject `PostsStateService`.
+  `post-form.*`). Components never call `HttpClient` directly — they inject `PostsStateService`.
 
 Mirror this shape when adding a new feature and register it in `belief-shell.routes.ts` as a lazily
 loaded route.
+
+`src/application/shared/` holds cross-feature building blocks that don't belong to any one context —
+currently just `ui/error-toast/` (`ErrorToast`), small dismissable notifications rendered fixed to the
+bottom-right corner of the viewport. It takes a `messages` input and emits `dismissed` with the
+index of the message that was closed; it owns no state of its own, so any feature can drive it from
+its own error list (see "Error handling and notifications" below). Add further cross-feature
+presentational components here, and promote feature-specific state/data-access code only if a second
+feature genuinely needs it.
 
 The backend's base URL is not hard-coded: `posts-data-access.service.ts` reads
 `environment.apiBaseUrl` from `src/environments/`, which Angular's standard `fileReplacements`
@@ -186,8 +202,9 @@ if coverage drops below the threshold, both locally and in CI. See `docs/dev.md`
   sibling `.html` file named after the component (`post-item.ts` → `post-item.html`,
   `post-list.ts` → `post-list.html`), referenced with a path relative to the component's TypeScript
   file. A sibling `.scss` file with `styleUrl` is added only when the component actually needs
-  component-scoped styles — `post-list.ts` currently has none. Inline `template:` / `styles:` strings
-  are not used.
+  component-scoped styles — `belief-shell.ts` has one for its page-shell layout, `post-list.ts` has
+  one for its form/posts block surfaces, and `error-toast.ts` has one for its fixed positioning and
+  colors. Inline `template:` / `styles:` strings are not used.
 - **Forms.** Prefer Signal Forms (`@angular/forms/signals`) for new forms. Where Signal Forms do not
   fit, use reactive forms; template-driven forms are not used.
 - **Images.** Use `NgOptimizedImage` for static images (it does not apply to inline base64 images).
@@ -369,21 +386,49 @@ export class PostItem {
 ```
 
 ```ts
-// src/application/context/posts/ui/new-post-form.ts
-export class NewPostForm {
-  /** A user-facing message for the most recent client-side validation failure, or `null`. */
-  protected readonly formError: WritableSignal<string | null>;
+// src/application/context/posts/ui/post-form.ts
+export class PostForm {
+  /** The currently selected image file, or `null` if none has been chosen. */
+  protected readonly selectedImage: WritableSignal<File | null>;
 
-  /** Clear the current validation error message (dismissable error banner). */
-  protected dismissError(): void;
+  /** User-facing messages for every client-side validation failure from the most recent submit attempt. */
+  protected readonly formErrors: WritableSignal<readonly string[]>;
+
+  /** Whether the form has been submitted at least once; gates all per-field invalid styling. */
+  protected readonly submitted: WritableSignal<boolean>;
+
+  /** Whether the title field should render its red "required" state. */
+  protected get titleInvalid(): boolean;
+
+  /** Whether the content/image cross-field rule ("at least one required") is currently unmet. */
+  protected get contentOrImageMissing(): boolean;
+
+  /** Dismiss one validation error message, identified by its index in formErrors. */
+  protected dismissError(index: number): void;
 
   /**
    * Validate (title required, ≤75 chars, content-or-image required), hand a
    * valid post to PostsStateService, and reset the form — including the
-   * selected image and its `<input type="file">` — so the user can write
-   * another. Invalid submissions set formError instead of submitting.
+   * selected image, its `<input type="file">`, and the submitted flag — so
+   * the user can write another. Invalid submissions collect every failing
+   * rule into formErrors — each shown as its own stacked toast — and mark
+   * submitted, instead of submitting.
    */
   protected onSubmit(): void;
+}
+```
+
+```ts
+// src/application/shared/ui/error-toast/error-toast.ts
+export class ErrorToast {
+  /** The error messages to display. Nothing is rendered while this is empty. */
+  readonly messages: InputSignal<readonly string[]>;
+
+  /** Zero-based stacking slot added ahead of every message, for multiple `ErrorToast` instances. */
+  readonly baseOffset: InputSignal<number>;
+
+  /** Emitted with the dismissed message's index when its close button is clicked. */
+  readonly dismissed: OutputEmitterRef<void>;
 }
 ```
 
@@ -431,8 +476,13 @@ Reachable at `/`. The user can write a post (title required, whitespace-trimmed 
 characters; content is optional as long as an image is attached — at least one of the two is
 required; author optional, defaulting server-side to "anonymous") and upvote or downvote any post
 in the feed. Client-side validation failures (missing/too-long title, missing content-and-image) are
-shown as a dismissable error banner in `new-post-form.html`, requiring the user to click "Dismiss"
-rather than auto-hiding, so the message isn't missed. On successful submission the form — including
+surfaced two ways at once: a dismissable `ErrorToast` per failing rule (fixed to the bottom-right
+corner, stacked on top of one another when more than one rule fails at once, matching the style used
+for backend errors), and inline per-field highlighting — a red border on the offending field(s) plus
+helper text underneath, gated behind a "has the user tried to submit yet" flag so empty fields aren't
+flagged red on first render. Title, content, and the image picker each carry a red required-field
+asterisk by default. See "Error handling and notifications" below for the full rationale. On
+successful submission the form — including
 the selected image and its file input — is reset so another post can be composed immediately. Voting
 is a per-voter toggle handled entirely by the backend (a `voter_id` cookie identifies the browser,
 with no login) — clicking the same direction again undoes the vote, clicking the other direction
@@ -452,6 +502,44 @@ export const appConfig: ApplicationConfig = {
 
 `appConfig` is the single place where application-wide providers are registered. Backend requests
 go through `provideHttpClient()`; auth interceptors will be added here once authentication exists.
+
+## Visual design
+
+The application uses a small navy/cyan palette defined as CSS custom properties in
+`src/belief-app.scss` (`--color-bg`, `--color-surface`, `--color-surface-alt`, `--color-border`,
+`--color-text`, `--color-text-muted`, `--color-accent`, `--color-accent-glow`, `--color-error`,
+`--color-error-bg`), so every component shares the same tokens instead of repeating literal colors:
+
+- The page background (`--color-bg`) is a deep navy; the posting-form block and the posts-feed block
+  (`post-list.scss`'s `.form-section` / `.posts-section`) use a lighter navy (`--color-surface`), and
+  individual post cards (`post-item.scss`) use a slightly lighter shade still
+  (`--color-surface-alt`), giving the page a subtle layered depth without hard dividing lines.
+- Post cards and form fields (inputs, textarea, image picker) share the same hover/focus treatment: a
+  cyan border plus a soft cyan `box-shadow` "glow" (`--color-accent` / `--color-accent-glow`),
+  so interactive surfaces are consistent across the whole feature.
+
+## Error handling and notifications
+
+Errors — both client-side form validation and backend request failures — are surfaced through
+`ErrorToast` (`src/application/shared/ui/error-toast/`): small, dismissable `role="alert"` boxes fixed
+to the bottom-right corner of the viewport, styled in the palette's error colors
+(`--color-error` / `--color-error-bg`). `ErrorToast` renders one toast per message in its `messages`
+input, stacked on top of one another (most recent at the bottom), so multiple simultaneous errors —
+e.g. a blank title _and_ a missing content/image at the same time — are all shown at once instead of
+one overwriting another. `PostForm` and `PostList` each render their own instance bound to their
+own state (`formErrors()` / `postsState.error()`); `PostList`'s toast is given a `baseOffset` so its
+stack starts above `PostForm`'s instead of overlapping it if both happen to be visible at once.
+Errors are never auto-dismissed — only a click on a toast's "Dismiss" button clears that one message —
+so nothing is missed.
+
+Form validation additionally highlights the field(s) that caused the failure, rather than relying on
+the toast alone: the title field, the content field, and the image picker each get a red border plus
+helper text underneath (`#title-error`, `#image-error`) when invalid, gated behind a "submitted at
+least once" flag so empty fields aren't flagged red before the user has tried to post. Title, content,
+and image also carry a red required-field asterisk next to their label at all times, independent of
+validation state, as a persistent visual cue about which fields matter (content and image are only
+required as a pair — either one alone satisfies the rule — but both carry the asterisk and both
+highlight together when neither is present).
 
 ## Tech stack and versions
 
@@ -489,7 +577,8 @@ Once the project grows, this repo will likely add:
 - moving uploaded post images off the backend's local disk storage before a real multi-instance
   deployment (see the backend's `docs/design.md#future-extension-points`) — no frontend change is
   expected for this, since `imageUrl` is already an opaque URL the frontend just renders
-- a shared UI component library under `src/application/shared/`
+- growing `src/application/shared/` into a fuller cross-feature UI component library — it currently
+  holds only `ui/error-toast/`, added for the navy/cyan redesign's error handling
 
 ## AI-assisted work
 
