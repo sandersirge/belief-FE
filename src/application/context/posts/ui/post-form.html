@@ -1,0 +1,58 @@
+<form [formGroup]="postForm" (ngSubmit)="onSubmit()">
+  <app-error-toast [messages]="formErrors()" (dismissed)="dismissError($event)" />
+
+  <h2 class="form-title">What's on your mind?</h2>
+
+  <div class="field">
+    <label for="title">Title <span class="required" aria-hidden="true">*</span></label>
+    <input
+      id="title"
+      type="text"
+      formControlName="title"
+      [maxlength]="titleMaxLength"
+      [class.invalid]="titleInvalid"
+      [attr.aria-invalid]="titleInvalid"
+      [attr.aria-describedby]="titleInvalid ? 'title-error' : null"
+    />
+    @if (titleInvalid) {
+      <p id="title-error" class="field-error">Title is required.</p>
+    }
+  </div>
+
+  <div class="field">
+    <label for="content"
+      >Content <span class="required" aria-hidden="true">*</span>
+      <span class="field-hint">(this or image is required)</span></label
+    >
+    <textarea
+      id="content"
+      formControlName="content"
+      [class.invalid]="contentOrImageMissing"
+      [attr.aria-invalid]="contentOrImageMissing"
+    ></textarea>
+  </div>
+
+  <div class="field">
+    <label for="image">Image <span class="required" aria-hidden="true">*</span></label>
+    <input
+      id="image"
+      #imageInput
+      type="file"
+      accept="image/png, image/jpeg, image/webp, image/gif"
+      [class.invalid]="contentOrImageMissing"
+      [attr.aria-invalid]="contentOrImageMissing"
+      [attr.aria-describedby]="contentOrImageMissing ? 'image-error' : null"
+      (change)="onImageSelected($event)"
+    />
+    @if (contentOrImageMissing) {
+      <p id="image-error" class="field-error">Content or image is required.</p>
+    }
+  </div>
+
+  <div class="field">
+    <label for="author">Name (optional)</label>
+    <input id="author" type="text" formControlName="author" />
+  </div>
+
+  <button type="submit">Post</button>
+</form>

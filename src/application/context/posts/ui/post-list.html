@@ -1,20 +1,23 @@
-<app-new-post-form />
+<section class="form-section">
+  <app-post-form />
+</section>
 
 @if (postsState.loading()) {
-  <p>Loading posts…</p>
+  <p class="status-message">Loading posts…</p>
 }
 
-@if (postsState.error()) {
-  <div role="alert">
-    <p>{{ postsState.error() }}</p>
-    <button type="button" (click)="postsState.dismissError()">Dismiss</button>
-  </div>
-}
+<app-error-toast
+  [messages]="postsState.error() ? [postsState.error()!] : []"
+  [baseOffset]="2"
+  (dismissed)="postsState.dismissError()"
+/>
 
-@for (post of postsState.posts(); track post.id) {
-  <app-post-item
-    [post]="post"
-    (upvote)="postsState.upvote($event)"
-    (downvote)="postsState.downvote($event)"
-  />
-}
+<section class="posts-section">
+  @for (post of postsState.posts(); track post.id) {
+    <app-post-item
+      [post]="post"
+      (upvote)="postsState.upvote($event)"
+      (downvote)="postsState.downvote($event)"
+    />
+  }
+</section>

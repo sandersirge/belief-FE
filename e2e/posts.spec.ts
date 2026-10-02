@@ -177,7 +177,7 @@ test.describe('posts feature', () => {
     await expect(page.getByText('Existing post')).toBeVisible();
 
     await page.getByLabel('Title').fill('Brand new title');
-    await page.getByLabel("What's on your mind?").fill('Brand new post');
+    await page.getByLabel('Content').fill('Brand new post');
     await page.getByLabel('Name (optional)').fill('grace');
     await page.getByRole('button', { name: 'Post' }).click();
 
@@ -185,7 +185,7 @@ test.describe('posts feature', () => {
     await expect(posts.first()).toContainText('Brand new title');
     await expect(posts.first()).toContainText('Brand new post');
     await expect(posts.first()).toContainText('grace');
-    await expect(page.getByLabel("What's on your mind?")).toHaveValue('');
+    await expect(page.getByLabel('Content')).toHaveValue('');
   });
   test('ignores submission when the post content is blank', async ({ page }) => {
     let createRequests = 0;

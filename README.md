@@ -38,8 +38,8 @@ The app will be running at `http://localhost:4200`. Check it's working by openin
 http://localhost:4200
 ```
 
-You should see a heading reading `Hello, FE` and a form for writing a post. Submitting one adds it
-to the feed, where it can be upvoted or downvoted.
+You should see a heading reading `Welcome to Belief Reddit!` and a form for writing a post. Submitting
+one adds it to the feed, where it can be upvoted or downvoted.
 
 This frontend consumes the backend's posts API (`belief-BE`) — see
 [design.md](docs/design.md#api-endpoints) for the endpoint list and the current integration status.
@@ -75,8 +75,13 @@ AI (Claude) was used throughout this repository. Its use was as follows:
 - The initial Angular scaffold and the `package.json` / `package-lock.json` dependency pins.
 - The posts feature — `src/application/context/posts/` (`domain/post.model.ts`,
   `state/posts-state.service.ts`, `data-access/posts-data-access.service.ts`, `ui/post-list.ts`,
-  `ui/post-item.ts`, `ui/new-post-form.ts`) — and its unit tests, including the later title/image
+  `ui/post-item.ts`, `ui/post-form.ts`) — and its unit tests, including the later title/image
   extension (`FormData` submission, `title`/`imageUrl` fields, and image rendering in `post-item`).
+- The navy/cyan visual redesign and error-handling UX (the design-token palette in
+  `src/belief-app.scss`, the shared `src/application/shared/ui/error-toast/` component, and the
+  per-field validation styling in `post-form.ts`/`.html`/`.scss`), driven by explicit visual and
+  behavioral direction from the developer (a reference screenshot and written specification of the
+  desired colors, hover states, and validation messaging).
 - The application shell and composition root: `belief-shell.ts`, `belief-shell.html`,
   `belief-shell.config.ts`, `belief-shell.routes.ts`.
 - The Playwright end-to-end and `@smoke` suites (`e2e/`) and their configuration.

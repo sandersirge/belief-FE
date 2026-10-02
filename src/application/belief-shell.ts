@@ -16,5 +16,5 @@ import { RouterOutlet } from '@angular/router';
 })
 export class BeliefShell {
   /** Application name shown in the shell heading. */
-  protected readonly title = signal('FE');
+  protected readonly appName = signal('Belief Reddit');
 }
