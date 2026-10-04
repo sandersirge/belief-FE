@@ -1,5 +1,29 @@
 # BELIEF Frontend Design
 
+## Table of contents
+
+- [Project scope](#project-scope)
+- [Application shape: single-page application](#application-shape-single-page-application)
+- [Architecture pattern: standalone components with signal state](#architecture-pattern-standalone-components-with-signal-state)
+- [Folder structure](#folder-structure)
+- [Routing and lazy loading](#routing-and-lazy-loading)
+- [Testing strategy](#testing-strategy)
+- [Code and test writing standards](#code-and-test-writing-standards)
+- [Accessibility](#accessibility)
+- [API endpoints](#api-endpoints)
+  - [Endpoints served by this repository](#endpoints-served-by-this-repository)
+  - [Endpoints this frontend consumes](#endpoints-this-frontend-consumes)
+- [Important functions and signatures](#important-functions-and-signatures)
+- [Application surface](#application-surface)
+  - [Root component](#root-component)
+  - [Posts feature](#posts-feature)
+  - [Application configuration](#application-configuration)
+- [Visual design](#visual-design)
+- [Error handling and notifications](#error-handling-and-notifications)
+- [Tech stack and versions](#tech-stack-and-versions)
+- [Future extension points](#future-extension-points)
+- [AI-assisted work](#ai-assisted-work)
+
 ## Project scope
 
 This repository contains the frontend application for the BELIEF project. The backend lives in a
@@ -87,7 +111,7 @@ src/
           post-form.spec.ts
   environments/
     environment.ts             # production defaults (same-origin API base URL)
-    environment.development.ts # dev override (http://127.0.0.1:8000), swapped in via fileReplacements
+    environment.development.ts # dev override (http://localhost:8000), swapped in via fileReplacements
   belief-app.html            # document shell
   belief-app.ts               # bootstrap entry point
   belief-app.scss             # global styles + design tokens (navy/cyan palette as CSS custom properties)
@@ -129,7 +153,7 @@ feature genuinely needs it.
 The backend's base URL is not hard-coded: `posts-data-access.service.ts` reads
 `environment.apiBaseUrl` from `src/environments/`, which Angular's standard `fileReplacements`
 mechanism swaps per build configuration (see `angular.json`) — `environment.development.ts` points at
-`http://127.0.0.1:8000` for local dev, while the production `environment.ts` defaults to `''`
+`http://localhost:8000` for local dev, while the production `environment.ts` defaults to `''`
 (same-origin).
 
 ## Routing and lazy loading
@@ -265,7 +289,8 @@ Post payload returned by the backend:
   "author": "string",
   "upvotes": 0,
   "downvotes": 0,
-  "image_url": "string or null"
+  "image_url": "string or null",
+  "user_vote": "string or null"
 }
 ```
 
@@ -428,7 +453,7 @@ export class ErrorToast {
   readonly baseOffset: InputSignal<number>;
 
   /** Emitted with the dismissed message's index when its close button is clicked. */
-  readonly dismissed: OutputEmitterRef<void>;
+  readonly dismissed: OutputEmitterRef<number>;
 }
 ```
 
@@ -463,7 +488,7 @@ covered through `TestBed` unit tests and, end to end, by the Playwright suite.
   templateUrl: './belief-shell.html',
 })
 export class BeliefShell {
-  protected readonly title = signal('FE');
+  protected readonly appName = signal('Belief Reddit');
 }
 ```
 
