@@ -23,6 +23,7 @@ default:
 
 include:
   - template: Security/SAST.gitlab-ci.yml
+  - template: Security/Secret-Detection.gitlab-ci.yml
 
 build:
   stage: build
@@ -59,6 +60,10 @@ sast:
   stage: test
   before_script: []
 
+secret_detection:
+  stage: test
+  before_script: []
+
 e2e-tests:
   stage: e2e
   image: mcr.microsoft.com/playwright:v1.63.0-noble
@@ -71,16 +76,19 @@ e2e-tests:
       - playwright-report/
       - test-results/
 
-# --- Placeholder jobs below: they currently just echo a TODO message and run
-# --- automatically on every pipeline so the reserved stages are visible. Once
-# --- a Dockerfile and the target environment exist, replace each echo with the
-# --- real script AND add a `rules` block that limits the job appropriately
-# --- (e.g. `main` only, or `when: manual`) instead of letting it run
-# --- unconditionally on every pipeline.
+# --- Placeholder jobs below: they currently just echo a TODO message so the
+# --- reserved stages are visible. They're restricted to the `main` branch
+# --- (i.e. only on merge into main, not on every feature-branch push) via
+# --- `rules`, since there's nothing real to build/deploy/smoke-test yet.
+# --- Once a Dockerfile and the target environment exist, replace each echo
+# --- with the real script and revisit the `rules` block (e.g. `deploy`
+# --- likely becoming manual) accordingly.
 build-app-image:
   stage: docker
   image: docker:27
   before_script: []
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
   script:
     - 'echo "TODO: build and push the frontend image once a Dockerfile exists. Rule must be updated once this job is actually implemented."'
     # - docker build -t $CI_REGISTRY_IMAGE/fe:$CI_COMMIT_SHORT_SHA .
@@ -90,14 +98,23 @@ deploy:
   stage: deploy
   image: node:24.15
   before_script: []
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
   script:
     - 'echo "TODO: deploy the built frontend to the target environment. Rule must be updated once this job is actually implemented."'
     # - kubectl apply -f infra/ (or equivalent, once infra is defined)
+    # Once this deploys over SSH (reusing BE's SSH_KNOWN_HOSTS / SSH_PRIVATE_KEY_B64
+    # CI/CD variables), decode the base64-encoded key before use, e.g.:
+    #   echo "$SSH_PRIVATE_KEY_B64" | base64 -d > deploy_key && chmod 600 deploy_key
+    #   mkdir -p ~/.ssh && cp "$SSH_KNOWN_HOSTS" ~/.ssh/known_hosts
+    #   scp -i deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts ...
 
 smoke-tests:
   stage: smoke
   image: mcr.microsoft.com/playwright:v1.63.0-noble
   before_script: []
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
   script:
     - 'echo "TODO: run the @smoke suite against the deployed environment once deploy is real. Rule must be updated once this job is actually implemented."'
     # - npm ci

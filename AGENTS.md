@@ -1,3 +1,9 @@
+<!-- This file is hard-linked to CLAUDE.md and .gemini/GEMINI.md (same inode) so every AI tool's
+     expected filename has the same content without hand-keeping three copies in sync. Edit this
+     file — the other two update automatically. If re-creating the links after an edit elsewhere
+     breaks them, recreate with: `cmd /c "mklink /H CLAUDE.md AGENTS.md"` and
+     `cmd /c "mklink /H .gemini\GEMINI.md AGENTS.md"`. -->
+
 You are an expert in TypeScript, Angular, and scalable web application development. You write functional, maintainable, performant, and accessible code following Angular and TypeScript best practices.
 
 ## TypeScript Best Practices

@@ -1,7 +1,23 @@
 # BELIEF — Frontend (FE)
 
+[![pipeline status](https://gitlab.cs.ut.ee/devops/teams/belief/FE/badges/main/pipeline.svg)](https://gitlab.cs.ut.ee/devops/teams/belief/FE/-/pipelines?ref=main)
+[![coverage report](https://gitlab.cs.ut.ee/devops/teams/belief/FE/badges/main/coverage.svg?job=unit-tests&min_good=50&min_acceptable=50&min_medium=50&key_text=coverage)](https://gitlab.cs.ut.ee/devops/teams/belief/FE/-/commits/main)
+
 Frontend application for the BELIEF project (a Reddit-like platform), built with Angular and
 TypeScript.
+
+## Table of contents
+
+- [Tech Stack](#tech-stack)
+- [Local Environment](#local-environment)
+  - [Getting Started](#getting-started)
+- [Documentation](#documentation)
+- [AI Usage](#ai-usage)
+- [Branching & Merge Strategy](#branching--merge-strategy)
+- [Code Quality & Tooling](#code-quality--tooling)
+- [CI/CD](#cicd)
+- [Development Workflow](#development-workflow)
+- [Current Status](#current-status)
 
 ## Tech Stack
 
@@ -10,6 +26,7 @@ TypeScript.
   and lazily loaded feature routes — see [design.md](docs/design.md) for details.
 - **Repo structure:** Multi-repo — this repository contains the frontend only.
   - Backend: `belief-BE`
+  - Shared/cross-repo docs: `belief-docs`
   - Infra (Kubernetes): TBA
 
 ## Local Environment
@@ -17,9 +34,6 @@ TypeScript.
 - **IDE:** WebStorm / VSCode
 
 ### Getting Started
-
-This is a scaffold — the goal at this stage is to have a minimal app that runs locally without
-errors.
 
 ```powershell
 # Install application and development dependencies (also enables local Git hooks)
@@ -43,6 +57,8 @@ one adds it to the feed, where it can be upvoted or downvoted.
 
 This frontend consumes the backend's posts API (`belief-BE`) — see
 [design.md](docs/design.md#api-endpoints) for the endpoint list and the current integration status.
+To run both applications together locally, see
+[belief-docs/docs/full-stack-setup.md](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/full-stack-setup.md).
 
 To browse the generated API reference for this codebase (components, services, interfaces, routes),
 start the documentation web server:
@@ -64,7 +80,9 @@ Documentation is split by purpose:
 | [dev.md](docs/dev.md)       | Step-by-step clone and environment setup, running with hot reload, browser access, generated API docs, unit tests, coverage, end-to-end tests, linting, formatting, type checks, pre-commit hooks, CI, and troubleshooting.    |
 
 Start with `docs/dev.md` when setting up a local environment, and `docs/design.md` when learning how
-the frontend is structured.
+the frontend is structured. Documentation and analysis that spans more than this one repo (branching
+strategy, full-stack local setup, stack/architecture analysis, delivery metrics) lives in the
+separate `belief-docs` repo instead of being duplicated here.
 
 ## AI Usage
 
@@ -105,37 +123,14 @@ committed. AI output is not treated as project truth until reviewed.
 ## Branching & Merge Strategy
 
 We use a **trunk-based workflow**: only **one feature branch is active at a time**, and it must
-**live for at most one day** before merging back into `main`. This keeps `main` always deployable and
-avoids long-lived branches drifting out of sync.
+**live for at most one day** before merging back into `main`. Branches are named
+`feature-Belief-FE-{description}` / `fix-Belief-FE-{description}`, commits start with
+`Belief: {description}`, and merge requests are titled `Belief (FE): {task description}`.
 
-- `main` always contains the latest stable, working version of the application.
-- One short-lived branch is created from `main` per ticket/feature at a time.
-- Branch naming follows `feature-Belief-FE-{description}` or `fix-Belief-FE-{description}`:
-  - `feature-Belief-FE-user-registration`
-  - `feature-Belief-FE-create-post`
-  - `fix-Belief-FE-comment-validation`
-- Commit messages start with `Belief: {description of changes made}`, e.g.
-  `Belief: add post list component`.
-- Merge request titles start with the repo the change belongs to, followed by the task description:
-  `Belief (FE): {task description}` for this frontend repo (`Belief (BE): {task description}` for the
-  backend repo, etc.).
-- A developer works on their ticket exclusively within its branch and commits there.
-- The branch is merged into `main` the same day it's created, via a **Pull Request (PR)** reviewed by
-  another team member.
-- Once the PR is approved and passes CI, it is merged into `main` and the branch is deleted.
-- If a change can't fit in a day, it is split into smaller merge-ready increments rather than
-  extending the branch's lifetime.
-- `main` is protected in GitLab (no direct pushes; all changes go through a merge request).
-- At least one team member's review is required before merging, as a team convention — the GitLab
-  tier in use doesn't support enforcing mandatory approvals technically.
-- Merge requests must have a passing pipeline before merging (enforced via GitLab's "Pipelines must
-  succeed" merge request setting).
-
-**Basic workflow:**
-`main → create one short-lived branch (feature-Belief-FE-... / fix-Belief-FE-...) → develop & commit (Belief: ...) → Pull Request (Belief (FE): ...) same day → code review → merge into main → delete branch`
-
-Day-to-day execution steps (pull, branch, commit, push, merge) are documented in
-[dev.md](docs/dev.md).
+The full workflow (review requirements, protected `main`, pipeline gating, and the day-to-day
+pull/branch/commit/push/merge steps) is shared across every BELIEF repo and documented once in
+[belief-docs/docs/branching.md](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/branching.md),
+rather than being duplicated here.
 
 ## Code Quality & Tooling
 
@@ -160,30 +155,29 @@ Day-to-day execution steps (pull, branch, commit, push, merge) are documented in
 ## CI/CD
 
 - Pipeline is defined in `.gitlab-ci.yml`.
-- Runs automatically on every push, to any branch (no `rules`/`only`/`except` restricting it to `main` yet — GitLab's default pipeline trigger behavior).
+- `build`, `lint`, `type-check`, `test`, and `e2e` run on every push, to any branch (no
+  `rules`/`only`/`except` restricting them — GitLab's default pipeline trigger behavior); `docker`,
+  `deploy`, and `smoke` are restricted to the `main` branch only (see below).
 - Active stage(s): `build`, `lint`, `type-check`, `test`, `e2e`
 - CI builds the production bundle, enforces ESLint and a non-mutating Prettier check, runs the
   TypeScript compiler, publishes Istanbul coverage reports (90% minimum, see
   [design.md](docs/design.md)), and runs the Playwright end-to-end suite (which includes the
-  `@smoke` subset).
-- `docker`, `deploy`, and `smoke` stages are defined as **placeholders** that run automatically on
-  every pipeline but currently only `echo` a TODO message (no real build/deploy/smoke run yet). See
-  [dev.md](docs/dev.md#gitlab-cicd) for what's still needed before they do real work.
+  `@smoke` subset). The README badge above reflects the `unit-tests` job's result on `main`, colored
+  green at 50%+ and red below it.
+- `docker`, `deploy`, and `smoke` stages are defined as **placeholders**, restricted to the `main`
+  branch via `rules`, that currently only `echo` a TODO message (no real build/deploy/smoke run yet).
+  See [dev.md](docs/dev.md#gitlab-cicd) for what's still needed before they do real work.
 
 ## Development Workflow
 
-1. Pull the latest `main`.
-2. Create a single short-lived branch for your ticket.
-3. Develop and test locally.
-4. Run formatting, linting, type checks, unit tests with coverage, and the end-to-end suite.
-5. Push your branch — this triggers the CI pipeline.
-6. Open a Merge Request into `main` the same day.
-7. Address review feedback.
-8. Merge once approved and CI passes; delete the branch.
+Day-to-day steps (pull, branch, develop, test, push, open a Merge Request, merge) are documented in
+[dev.md](docs/dev.md#development-workflow); the underlying branch naming, commit message, and merge
+request title conventions are the shared policy in
+[belief-docs/docs/branching.md](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/branching.md).
 
 ## Current Status
 
-- [x] Scaffold running locally (`npm start` serves the app on `http://localhost:4200`)
+- [x] App running locally (`npm start` serves the app on `http://localhost:4200`)
 - [x] Dependencies pinned in `package.json` / `package-lock.json`
 - [x] Linting (ESLint + `angular-eslint`, including template accessibility rules) set up
 - [x] Formatting (Prettier) — local commands and CI check
