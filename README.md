@@ -165,8 +165,10 @@ rather than being duplicated here.
   green at 50%+ and red below it.
 - The build publishes `dist/FE/browser/` as an artifact. Non-Docker deployment atomically switches
   `/var/www/belief` to a completed static release on the VM, then runs public HTTPS/API smoke checks.
-  These jobs only run after a push to protected `main`, and require `FE_DEPLOY_ENABLED=true`.
-  Keep it unset until VM access and directory permissions are confirmed. See
+  These jobs run after a push to protected `main` or a manually launched pipeline on protected
+  `main`, and require `FE_DEPLOY_ENABLED=true`. This allows redeployment without a new code change
+  through **Build → Pipelines → Run pipeline**. Keep the flag disabled until VM access and directory
+  permissions are confirmed. See
   [dev.md](docs/dev.md#static-vm-deployment) for prerequisites and GitLab variables.
 
 ## Development Workflow
