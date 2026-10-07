@@ -8,21 +8,59 @@ import { expect, test } from '@playwright/test';
  * Keep this suite minimal — it verifies that a deployment came up correctly, not
  * that features behave correctly. Feature behavior belongs in the other e2e specs.
  *
- * The app calls the backend at startup (`PostsStateService` loads posts as soon as
- * it's constructed), so — like `posts.spec.ts` — every test here mocks that request.
- * Without it, a `@smoke` run against an environment with no backend up would log a
- * `net::ERR_CONNECTION_REFUSED` console error for the failed request and fail the
- * "no console errors" check below for a reason that has nothing to do with whether
- * the frontend shell itself came up correctly.
+ * Local runs mock startup requests so they need no backend. Deployed runs never
+ * mock requests: they check the public API, including uploaded images when present.
  */
 test.describe('smoke', { tag: '@smoke' }, () => {
   test.beforeEach(async ({ page }) => {
+    if (process.env['E2E_BASE_URL']) {
+      return;
+    }
     await page.route('**/posts', async (route) => {
       if (route.request().method() !== 'GET') {
         await route.fallback();
         return;
       }
       await route.fulfill({ json: [] });
+    });
+  });
+
+  test.describe('deployed integration smoke', () => {
+    test.skip(!process.env['E2E_BASE_URL'], 'Requires a deployed frontend and backend');
+
+    test('loads posts through the same-origin API', async ({ page, request, baseURL }) => {
+      const health = await request.get('/api/health');
+      expect(health.status()).toBe(200);
+      expect(await health.json()).toEqual({ status: 'ok' });
+
+      const postsResponse = page.waitForResponse(
+        (response) => new URL(response.url()).pathname === '/api/posts',
+      );
+      await page.goto('/');
+      const response = await postsResponse;
+      expect(response.status()).toBe(200);
+      const posts: { image_url: string | null }[] = await response.json();
+      expect(Array.isArray(posts)).toBe(true);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+      const imagePost = posts.find((post) => post.image_url !== null);
+      if (imagePost?.image_url) {
+        const imageURL = new URL(imagePost.image_url, baseURL);
+        expect(imageURL.origin).toBe(new URL(baseURL!).origin);
+        expect(imageURL.pathname).toMatch(/^\/uploads\//);
+        const image = await request.get(imageURL.href);
+        expect(image.status()).toBe(200);
+        expect(image.headers()['content-type']).toMatch(/^image\//);
+        await expect(page.locator('.post-image').first()).toBeVisible();
+        await expect
+          .poll(() =>
+            page
+              .locator('.post-image')
+              .first()
+              .evaluate((element: HTMLImageElement) => element.naturalWidth),
+          )
+          .toBeGreaterThan(0);
+      }
     });
   });
 

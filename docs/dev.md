@@ -18,7 +18,7 @@
 - [Run type checks](#run-type-checks)
 - [Run pre-commit checks](#run-pre-commit-checks)
 - [GitLab CI/CD](#gitlab-cicd)
-  - [Docker, deploy, and smoke stages (placeholders, main-only)](#docker-deploy-and-smoke-stages-placeholders-main-only)
+  - [Static VM deployment](#static-vm-deployment)
 - [Development workflow](#development-workflow)
 - [Troubleshooting](#troubleshooting)
   - [Command not found or a dependency is missing](#command-not-found-or-a-dependency-is-missing)
@@ -249,14 +249,13 @@ To smoke-test a deployed environment rather than a local dev server, point it at
 server is started:
 
 ```powershell
-$env:E2E_BASE_URL = "https://<deployed-frontend-url>"
+$env:E2E_BASE_URL = "https://belief-reddit-vm.cloud.ut.ee"
 npm run smoke
 ```
 
-This is the initial smoke configuration. It is intended to grow as the application does — backend
-reachability, authentication, and one critical journey per feature area are the natural next
-additions once those features exist. Keep the suite small and fast: it must stay usable as a
-post-deploy gate.
+Deployed runs also verify the public `/api/health` and `/api/posts` endpoints and, when posts contain
+images, their same-origin `/uploads/` URLs and successful browser rendering. Local runs mock posts
+and skip the deployed-only check. Keep the suite small, read-only, and fast as features grow.
 
 ## Run linting
 
@@ -326,7 +325,7 @@ dependencies, rerun `npm install`.
 
 `../.gitlab-ci.yml` runs on a GitLab runner using the `node:24.15` image and `npm ci`:
 
-- `build` — `npm run build`
+- `build` — production Angular build; publishes only `dist/FE/browser/` for one week
 - `lint` — `npm run lint`, `npm run format:check`, then `npm run docs:coverage` (the 90% TSDoc
   documentation-coverage gate)
 - `type-check` — `npm run typecheck`
@@ -339,12 +338,11 @@ dependencies, rerun `npm install`.
   `playwright-report/` and `test-results/` as artifacts for one week. This run includes the
   `@smoke`-tagged specs, since they are part of the same suite.
 
-The smoke suite does not yet run against a real environment. Its real home is _after_ a deployment,
-running against the deployed URL with `E2E_BASE_URL` set — and the `deploy` stage is still a
-placeholder (see below). A `smoke` stage is already reserved in the pipeline with a `smoke-tests`
-placeholder job; its commented-out script shows the intended command
-(`E2E_BASE_URL="$CI_ENVIRONMENT_URL" npx playwright test --grep @smoke`), which becomes real once
-`deploy` publishes an environment.
+The `deploy` stage installs a static release over SSH; `smoke` runs
+`E2E_BASE_URL=https://belief-reddit-vm.cloud.ut.ee npm run smoke` afterward.
+Local smoke runs mock the startup posts request. Deployed runs do not mock API requests and
+check `/api/health`, posts loading, console errors, and same-origin uploaded images when present.
+These checks are read-only and never create posts or votes.
 
 Every one of these commands can be run locally as documented above.
 
@@ -362,33 +360,63 @@ When upgrading the `@playwright/test` dependency, bump the `mcr.microsoft.com/pl
 image tag in `../.gitlab-ci.yml` to the matching version — Playwright requires the client and the
 browser image to agree.
 
-### Docker, deploy, and smoke stages (placeholders, main-only)
+### Static VM deployment
 
-The pipeline also defines `docker`, `deploy`, and `smoke` stages with jobs (`build-app-image`,
-`deploy`, `smoke-tests`). They're restricted via `rules` to the `main` branch, so they only run when
-a merge request is merged into `main`, not on every feature-branch push — but each one currently only
-executes an `echo "TODO: ..."` line, not a real build, deploy, or smoke run. They exist to reserve the
-pipeline shape for a future container build, deployment, and post-deploy sanity check, not as a
-working implementation yet.
+Deployment uses `scripts/deploy-static.sh`, without Docker or service restarts. Its only privileged
+operation is the Ansible-provisioned frontend activation helper, invoked with non-interactive sudo.
+The host is
+`belief-reddit-vm.cloud.ut.ee`. Production Angular requests use same-origin `/api`; local
+`ng serve` keeps using `http://localhost:8000`.
 
-Before any of these can do real work, they still need real design work, including:
+**Coordinate these prerequisites with the BE/Ansible owner before enabling deployment:**
 
-- a `Dockerfile` that builds the production bundle and serves it from a static web server
-- a working Docker build mechanism in CI (e.g. a `docker:27-dind` service, or switching to
-  Kaniko/Buildah)
-- a deployment target and credentials for the `deploy` job (ideally via GitLab's Kubernetes agent
-  integration rather than a raw kubeconfig secret)
-- a GitLab `environment:` block for deployment tracking, and revisiting the current `main`-only
-  `rules:` restriction once real scripts replace the echo placeholders (e.g. `deploy` likely becoming
-  `when: manual`)
-- a decision on how the runtime backend URL is injected, since a static frontend bundle is built once
-  but may be deployed to several environments
-- a GitLab `environment:url` on the `deploy` job so `smoke-tests` can read `$CI_ENVIRONMENT_URL`, and
-  a decision on what a failing smoke run should do (block the pipeline, or trigger a rollback)
+- Nginx must serve `/var/www/belief`, strip `/api/` when proxying to FastAPI, serve `/uploads/`
+  independently of the frontend root, and support Angular route fallback to `index.html`.
+- BE must set `PUBLIC_BASE_URL=""` so image responses use `/uploads/...`, and keep uploads outside
+  frontend release directories. FE never copies or changes uploads.
+- Provision `/var/www/belief-releases/` for the deploy user `centos`, readable/traversable by Nginx.
+  Ansible must install the root-owned `/usr/local/sbin/belief-activate-frontend` helper and grant
+  `centos` passwordless sudo for that helper only. It validates the completed release, restores
+  SELinux web-content labels, and atomically switches `/var/www/belief`. The deploy user does not
+  need write access to the shared `/var/www` directory.
+- `/var/www/belief` must be absent or an existing symlink. An existing real directory is rejected,
+  never deleted or overwritten; its migration belongs to provisioning.
+- Install SSH, sudo, tar, and the activation helper's required Unix utilities on the VM; confirm DNS,
+  verified SSH host keys, HTTPS, and backend availability before the first deployment.
 
-Treat the current jobs as reserved, running placeholders, not a template to fill in as-is — the job
-bodies **and** their `rules` must both be revisited once there's a real Dockerfile and environment to
-target.
+Set these GitLab **Settings → CI/CD → Variables** for the FE project:
+
+| Variable              | Type / protection                      | Purpose                                                                  |
+| --------------------- | -------------------------------------- | ------------------------------------------------------------------------ |
+| `SSH_PRIVATE_KEY_B64` | Variable; protected, masked and hidden | Existing GitLab-to-VM private key, base64-encoded on one line            |
+| `SSH_KNOWN_HOSTS`     | File; protected                        | VM host-key entries verified against a trusted fingerprint               |
+| `SSH_DEPLOY_USER`     | Variable; protected                    | Set to `centos`, the provisioned VM account authorized by the public key |
+| `FE_DEPLOY_ENABLED`   | Variable; protected                    | Set to `true` only after access and directory permissions are confirmed  |
+
+Do not put secrets in the repository or enable `CI_DEBUG_TRACE` for deployment. The script decodes
+the key into a temporary restricted file, verifies the host with `StrictHostKeyChecking=yes`,
+and removes local temporary files on exit. It neither discovers host keys blindly nor logs the key.
+
+Build artifacts contain only browser/static files (`dist/FE/browser/`), not the Angular build's
+license metadata or any backend files. Deployment downloads that build artifact after all previous
+stages succeed, creates `/var/www/belief-releases/<pipeline-id>-<job-id>-<commit-sha>/`, uploads and extracts
+the bundle there, then runs `sudo -n /usr/local/sbin/belief-activate-frontend "$release"` to switch
+`/var/www/belief` with an atomic symlink rename after validating the release and restoring SELinux
+labels. Requests never
+see a half-copied release. Existing releases are retained for rollback; cleanup is a separate
+operator task, not a recursive deletion in the pipeline. A retry gets a new job ID and release
+directory, so an incomplete previous attempt cannot block it.
+
+Both deploy and smoke jobs run only for push pipelines on the protected default branch (`main`)
+with `FE_DEPLOY_ENABLED=true`. Protect `main` against direct pushes so these are post-merge runs.
+Merge-request, feature-branch, tag, scheduled, and manually launched pipelines do not deploy.
+The `production-frontend` resource group serializes deployments; also enable GitLab's
+**Prevent outdated deployment jobs** setting to prevent older pipelines replacing newer releases.
+
+A smoke failure fails the pipeline but does not automatically roll back a release. Review the
+Playwright artifacts and coordinate an atomic symlink rollback to a retained release with the
+VM owner. FE jobs never change Nginx, TLS, systemd, PostgreSQL, backend code, or persistent uploads.
+No live VM deployment is performed as part of implementing these repository changes.
 
 ## Development workflow
 
