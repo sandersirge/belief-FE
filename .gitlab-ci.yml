@@ -92,7 +92,7 @@ deploy:
     name: production
     url: https://belief-reddit-vm.cloud.ut.ee
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $FE_DEPLOY_ENABLED == "true"'
+    - if: '($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web") && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $FE_DEPLOY_ENABLED == "true"'
   script:
     - sh scripts/deploy-static.sh
 
@@ -101,7 +101,7 @@ smoke-tests:
   image: mcr.microsoft.com/playwright:v1.63.0-noble
   dependencies: []
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $FE_DEPLOY_ENABLED == "true"'
+    - if: '($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web") && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $FE_DEPLOY_ENABLED == "true"'
   script:
     - E2E_BASE_URL="https://belief-reddit-vm.cloud.ut.ee" npm run smoke
   artifacts:
