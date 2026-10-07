@@ -21,10 +21,14 @@
         "build": {
           "builder": "@angular/build:application",
           "options": {
+            "outputPath": "dist/FE",
             "browser": "src/belief-app.ts",
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
-            "index": "src/belief-app.html",
+            "index": {
+              "input": "src/belief-app.html",
+              "output": "index.html"
+            },
             "assets": [
               {
                 "glob": "**/*",

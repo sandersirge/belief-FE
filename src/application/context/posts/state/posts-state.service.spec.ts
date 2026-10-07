@@ -55,6 +55,48 @@ describe('PostsStateService', () => {
     expect(service.loading()).toBe(false);
   });
 
+  it('should resolve root-relative upload URLs without the production API prefix', () => {
+    service.refresh();
+    httpMock.expectOne(postsUrl).flush([
+      {
+        id: 1,
+        title: 'Image',
+        content: 'An uploaded image',
+        author: 'Alice',
+        upvotes: 0,
+        downvotes: 0,
+        image_url: '/uploads/posts/test.png',
+        user_vote: null,
+      },
+    ]);
+
+    expect(service.posts()[0].imageUrl).toBe(
+      environment.production
+        ? '/uploads/posts/test.png'
+        : `${environment.apiBaseUrl}/uploads/posts/test.png`,
+    );
+  });
+
+  it('should preserve absolute image URLs from the backend', () => {
+    service.refresh();
+    httpMock.expectOne(postsUrl).flush([
+      {
+        id: 1,
+        title: 'Image',
+        content: 'An uploaded image',
+        author: 'Alice',
+        upvotes: 0,
+        downvotes: 0,
+        image_url: 'https://belief-reddit-vm.cloud.ut.ee/uploads/posts/test.png',
+        user_vote: null,
+      },
+    ]);
+
+    expect(service.posts()[0].imageUrl).toBe(
+      'https://belief-reddit-vm.cloud.ut.ee/uploads/posts/test.png',
+    );
+  });
+
   it('should create a post via POST /posts and prepend it', () => {
     service.createPost('Title', 'hello world', 'Alice', null);
     const req = httpMock.expectOne(postsUrl);

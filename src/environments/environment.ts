@@ -9,9 +9,7 @@
 export const environment = {
   production: true,
   /**
-   * Base URL of the BELIEF backend API. Empty string means "same origin as
-   * the frontend" — update this once the backend is deployed to its own
-   * origin.
+   * Same-origin API prefix, forwarded to FastAPI by the production Nginx server.
    */
-  apiBaseUrl: '',
+  apiBaseUrl: '/api',
 };

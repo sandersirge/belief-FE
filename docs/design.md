@@ -153,8 +153,9 @@ feature genuinely needs it.
 The backend's base URL is not hard-coded: `posts-data-access.service.ts` reads
 `environment.apiBaseUrl` from `src/environments/`, which Angular's standard `fileReplacements`
 mechanism swaps per build configuration (see `angular.json`) — `environment.development.ts` points at
-`http://localhost:8000` for local dev, while the production `environment.ts` defaults to `''`
-(same-origin).
+`http://localhost:8000` for local dev, while production uses `/api` on the frontend's own origin.
+Nginx strips this prefix before forwarding to FastAPI. Upload URLs stay under `/uploads/`, not
+`/api/uploads/`; production BE must return root-relative upload URLs (`PUBLIC_BASE_URL=""`).
 
 ## Routing and lazy loading
 
@@ -193,9 +194,9 @@ Tests follow the **test pyramid**:
   in a separate framework, they run as part of the normal end-to-end suite locally and can also be
   run on their own against a deployed environment.
 
-The initial smoke configuration is in place with the two checks above; it is expected to expand as
-the application grows — for example to cover backend reachability, authentication, and the critical
-user journey of each new feature area, once those exist.
+With `E2E_BASE_URL` set, smoke tests also check the public `/api/health` and `/api/posts` routes and
+same-origin image delivery through `/uploads/` when images exist. Deployed requests are not mocked;
+local runs mock posts and skip the deployed-only integration check. These checks never mutate data.
 
 **Coverage target: 90% minimum**, enforced through `coverageThresholds` on the `test` target in
 `angular.json` for statements, branches, functions, and lines. Coverage is measured with Istanbul

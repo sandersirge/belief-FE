@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { PostsDataAccessService, type PostDto } from '../data-access/posts-data-access.service';
 import type { Post, VoteDirection } from '../domain/post.model';
+import { environment } from '../../../../environments/environment';
 
 /**
  * Holds the posts feature's application state and exposes it to the UI.
@@ -129,6 +130,10 @@ export class PostsStateService {
 
   /** Convert a backend post payload into the frontend's {@link Post} shape. */
   private toPost(dto: PostDto): Post {
-    return { ...dto, imageUrl: dto.image_url, userVote: dto.user_vote };
+    const imageUrl =
+      dto.image_url?.startsWith('/uploads/') && !environment.production
+        ? `${environment.apiBaseUrl}${dto.image_url}`
+        : dto.image_url;
+    return { ...dto, imageUrl, userVote: dto.user_vote };
   }
 }

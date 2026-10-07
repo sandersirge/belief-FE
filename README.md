@@ -156,17 +156,18 @@ rather than being duplicated here.
 
 - Pipeline is defined in `.gitlab-ci.yml`.
 - `build`, `lint`, `type-check`, `test`, and `e2e` run on every push, to any branch (no
-  `rules`/`only`/`except` restricting them — GitLab's default pipeline trigger behavior); `docker`,
-  `deploy`, and `smoke` are restricted to the `main` branch only (see below).
+  `rules`/`only`/`except` restricting them — GitLab's default pipeline trigger behavior).
 - Active stage(s): `build`, `lint`, `type-check`, `test`, `e2e`
 - CI builds the production bundle, enforces ESLint and a non-mutating Prettier check, runs the
   TypeScript compiler, publishes Istanbul coverage reports (90% minimum, see
   [design.md](docs/design.md)), and runs the Playwright end-to-end suite (which includes the
   `@smoke` subset). The README badge above reflects the `unit-tests` job's result on `main`, colored
   green at 50%+ and red below it.
-- `docker`, `deploy`, and `smoke` stages are defined as **placeholders**, restricted to the `main`
-  branch via `rules`, that currently only `echo` a TODO message (no real build/deploy/smoke run yet).
-  See [dev.md](docs/dev.md#gitlab-cicd) for what's still needed before they do real work.
+- The build publishes `dist/FE/browser/` as an artifact. Non-Docker deployment atomically switches
+  `/var/www/belief` to a completed static release on the VM, then runs public HTTPS/API smoke checks.
+  These jobs only run after a push to protected `main`, and require `FE_DEPLOY_ENABLED=true`.
+  Keep it unset until VM access and directory permissions are confirmed. See
+  [dev.md](docs/dev.md#static-vm-deployment) for prerequisites and GitLab variables.
 
 ## Development Workflow
 
