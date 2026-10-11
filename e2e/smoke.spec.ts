@@ -39,15 +39,20 @@ test.describe('smoke', { tag: '@smoke' }, () => {
       expect(health.status()).toBe(200);
       expect(await health.json()).toEqual({ status: 'ok' });
 
-      const postsResponse = page.waitForResponse(
-        (response) => new URL(response.url()).pathname === '/api/posts',
+      // The feed may supersede its first snapshot after the WebSocket handshake, discarding
+      // that response body, so the browser check only requires a successful load.
+      const browserPosts = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/posts' && response.status() === 200,
       );
       await page.goto('/');
-      const response = await postsResponse;
+      await browserPosts;
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+      const response = await request.get('/api/posts');
       expect(response.status()).toBe(200);
       const posts: { image_url: string | null }[] = await response.json();
       expect(Array.isArray(posts)).toBe(true);
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
       const imagePost = posts.find((post) => post.image_url !== null);
       if (imagePost?.image_url) {
@@ -80,7 +85,16 @@ test.describe('smoke', { tag: '@smoke' }, () => {
   test('renders without console errors', async ({ page }) => {
     const consoleErrors: string[] = [];
     page.on('console', (message) => {
-      if (message.type() === 'error') {
+      if (message.type() !== 'error') {
+        return;
+      }
+      // Visitors have no session, so restoration's 401 is the expected signed-out result.
+      const source = message.location().url;
+      const expectedSignedOut =
+        source !== '' &&
+        new URL(source).pathname.endsWith('/auth/me') &&
+        message.text().includes('401');
+      if (!expectedSignedOut) {
         consoleErrors.push(message.text());
       }
     });
