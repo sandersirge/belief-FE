@@ -27,6 +27,9 @@ interface PostFixture {
   downvotes: number;
   image_url: string | null;
   user_vote?: 'up' | 'down' | null;
+  is_private: boolean;
+  is_anonymous: boolean;
+  is_owner: boolean;
 }
 
 /** CORS headers every mocked response (preflight or real) must carry. */
@@ -35,7 +38,7 @@ function corsHeaders(route: Parameters<Parameters<Page['route']>[1]>[0]): Record
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Credentials': 'true',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
   };
 }
@@ -49,6 +52,49 @@ async function mockCorsPreflight(page: Page): Promise<void> {
     }
     await route.fallback();
   });
+}
+
+/** Accepts the live connection without a backend so tests remain deterministic. */
+async function mockPostsSocket(page: Page): Promise<void> {
+  await page.routeWebSocket('ws://localhost:8000/ws/posts', (socket) =>
+    socket.onMessage((message) => socket.send(message)),
+  );
+}
+
+/** Mocks the cookie-backed session lookup for a visitor or account. */
+async function mockCurrentUser(page: Page, username: string | null): Promise<void> {
+  await page.route(`${BACKEND_ORIGIN}/auth/me`, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    if (username) {
+      await route.fulfill({ json: { id: 7, username }, headers: corsHeaders(route) });
+      return;
+    }
+    await route.fulfill({
+      status: 401,
+      json: { detail: 'Authentication required' },
+      headers: corsHeaders(route),
+    });
+  });
+}
+
+/** Completes the visible login form using a mocked first-party session response. */
+async function logIn(page: Page, username = 'ada'): Promise<void> {
+  await page.route(`${BACKEND_ORIGIN}/auth/login`, async (route) => {
+    await route.fulfill({
+      json: { id: 7, username },
+      headers: corsHeaders(route),
+    });
+  });
+  await page.getByRole('button', { name: 'Open Account' }).click();
+  await page.locator('.auth-panel form').getByLabel('Username').fill(username);
+  await page.locator('.auth-panel form').getByLabel('Password').fill('test-password');
+  await page.locator('.auth-panel form').getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(page.getByText('You are logged in.', { exact: true })).toBeVisible();
+  await expect(page.locator('.account-button .signed-in-tick')).toBeVisible();
 }
 
 /** Intercepts `GET {BACKEND_ORIGIN}/posts` and returns `posts` as the JSON body. */
@@ -107,6 +153,8 @@ async function mockVote(
 test.describe('posts feature', () => {
   test.beforeEach(async ({ page }) => {
     await mockCorsPreflight(page);
+    await mockPostsSocket(page);
+    await mockCurrentUser(page, null);
   });
 
   test('renders posts loaded from the backend', async ({ page }) => {
@@ -120,6 +168,9 @@ test.describe('posts feature', () => {
         downvotes: 1,
         image_url: null,
         user_vote: null,
+        is_private: false,
+        is_anonymous: false,
+        is_owner: false,
       },
       {
         id: 2,
@@ -130,6 +181,9 @@ test.describe('posts feature', () => {
         downvotes: 0,
         image_url: null,
         user_vote: null,
+        is_private: false,
+        is_anonymous: true,
+        is_owner: false,
       },
     ]);
 
@@ -139,6 +193,38 @@ test.describe('posts feature', () => {
     await expect(page.getByText('— ada')).toBeVisible();
     await expect(page.getByText('Second post')).toBeVisible();
     await expect(page.getByText('— anonymous')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Log in to vote on this post' }).first(),
+    ).toBeDisabled();
+
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 320, height: 568 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const alignment = await page
+        .locator('app-post-item')
+        .first()
+        .evaluate((node) => {
+          const details = node.querySelector('.details')!.getBoundingClientRect();
+          const author = node.querySelector('.author')!;
+          const votes = node.querySelector('.votes')!;
+          const content = node.querySelector('.content')!;
+          return {
+            right: details.right,
+            authorRight: author.getBoundingClientRect().right,
+            votesRight: votes.getBoundingClientRect().right,
+            authorAlign: getComputedStyle(author).textAlign,
+            contentAlign: getComputedStyle(content).textAlign,
+            titleAlign: getComputedStyle(node.querySelector('.title')!).textAlign,
+          };
+        });
+      expect(Math.abs(alignment.authorRight - alignment.right)).toBeLessThan(1);
+      expect(Math.abs(alignment.votesRight - alignment.right)).toBeLessThan(1);
+      expect(alignment.authorAlign).toBe('right');
+      expect(alignment.contentAlign).toBe('left');
+      expect(alignment.titleAlign).toBe('center');
+    }
   });
 
   test('shows a friendly message when posts fail to load', async ({ page }) => {
@@ -160,6 +246,9 @@ test.describe('posts feature', () => {
         downvotes: 0,
         image_url: null,
         user_vote: null,
+        is_private: false,
+        is_anonymous: false,
+        is_owner: false,
       },
     ]);
     await mockCreatePost(page, {
@@ -171,15 +260,18 @@ test.describe('posts feature', () => {
       downvotes: 0,
       image_url: null,
       user_vote: null,
+      is_private: false,
+      is_anonymous: false,
+      is_owner: true,
     });
 
     await page.goto('/');
     await expect(page.getByText('Existing post')).toBeVisible();
+    await logIn(page, 'grace');
 
     await page.getByLabel('Title').fill('Brand new title');
     await page.getByLabel('Content').fill('Brand new post');
-    await page.getByLabel('Name (optional)').fill('grace');
-    await page.getByRole('button', { name: 'Post' }).click();
+    await page.getByRole('button', { name: 'Post', exact: true }).click();
 
     const posts = page.locator('article');
     await expect(posts.first()).toContainText('Brand new title');
@@ -198,7 +290,8 @@ test.describe('posts feature', () => {
     });
 
     await page.goto('/');
-    await page.getByRole('button', { name: 'Post' }).click();
+    await logIn(page);
+    await page.getByRole('button', { name: 'Post', exact: true }).click();
 
     expect(createRequests).toBe(0);
     await expect(page.locator('article')).toHaveCount(0);
@@ -215,6 +308,9 @@ test.describe('posts feature', () => {
         downvotes: 0,
         image_url: null,
         user_vote: null,
+        is_private: false,
+        is_anonymous: false,
+        is_owner: true,
       },
     ]);
     await mockVote(page, 1, 'upvote', {
@@ -226,10 +322,14 @@ test.describe('posts feature', () => {
       downvotes: 0,
       image_url: null,
       user_vote: 'up',
+      is_private: false,
+      is_anonymous: false,
+      is_owner: true,
     });
 
     await page.goto('/');
-    const upvoteButton = page.getByRole('button', { name: /👍/ });
+    await logIn(page);
+    const upvoteButton = page.getByRole('button', { name: 'Upvote post' });
     await expect(upvoteButton).toHaveText('👍 0');
 
     await upvoteButton.click();
@@ -249,6 +349,9 @@ test.describe('posts feature', () => {
         downvotes: 0,
         image_url: null,
         user_vote: null,
+        is_private: false,
+        is_anonymous: false,
+        is_owner: true,
       },
     ]);
     await mockVote(page, 1, 'downvote', {
@@ -260,10 +363,14 @@ test.describe('posts feature', () => {
       downvotes: 1,
       image_url: null,
       user_vote: 'down',
+      is_private: false,
+      is_anonymous: false,
+      is_owner: true,
     });
 
     await page.goto('/');
-    const downvoteButton = page.getByRole('button', { name: /👎/ });
+    await logIn(page);
+    const downvoteButton = page.getByRole('button', { name: 'Downvote post' });
     await expect(downvoteButton).toHaveText('👎 0');
 
     await downvoteButton.click();
@@ -283,6 +390,9 @@ test.describe('posts feature', () => {
         downvotes: 0,
         image_url: null,
         user_vote: null,
+        is_private: false,
+        is_anonymous: false,
+        is_owner: true,
       },
     ]);
     await page.route(`${BACKEND_ORIGIN}/posts/1/upvote`, async (route) => {
@@ -298,8 +408,49 @@ test.describe('posts feature', () => {
     });
 
     await page.goto('/');
-    await page.getByRole('button', { name: /👍/ }).click();
+    await logIn(page);
+    await page.getByRole('button', { name: 'Upvote post' }).click();
 
     await expect(page.getByRole('alert')).toHaveText(/could not register your vote/i);
+  });
+
+  test('lets an owner switch a post to private', async ({ page }) => {
+    await mockCurrentUser(page, 'ada');
+    await mockGetPosts(page, [
+      {
+        id: 4,
+        title: 'Owner post',
+        content: 'Only for me',
+        author: 'ada',
+        upvotes: 0,
+        downvotes: 0,
+        image_url: null,
+        user_vote: null,
+        is_private: false,
+        is_anonymous: false,
+        is_owner: true,
+      },
+    ]);
+    await page.route(`${BACKEND_ORIGIN}/posts/4/privacy`, async (route) => {
+      await route.fulfill({
+        json: {
+          id: 4,
+          title: 'Owner post',
+          content: 'Only for me',
+          author: 'ada',
+          upvotes: 0,
+          downvotes: 0,
+          image_url: null,
+          user_vote: null,
+          is_private: true,
+          is_anonymous: false,
+          is_owner: true,
+        },
+        headers: corsHeaders(route),
+      });
+    });
+    await page.goto('/');
+    await page.getByRole('checkbox', { name: 'Make post private' }).check();
+    await expect(page.getByText('Private', { exact: true })).toBeVisible();
   });
 });

@@ -1,0 +1,16 @@
+<app-belief-navbar (accountOpened)="accountOpen.set($event)" />
+<main class="app-shell">
+  <router-outlet />
+</main>
+<app-error-toast
+  [messages]="auth.error() ? [auth.error()!] : []"
+  (dismissed)="auth.clearFeedback()"
+/>
+<app-error-toast
+  [messages]="auth.message() ? [auth.message()!] : []"
+  kind="info"
+  (dismissed)="auth.clearFeedback()"
+/>
+@if (!accountOpen()) {
+  <app-notification-viewport />
+}

@@ -29,13 +29,14 @@ describe('PostsDataAccessService', () => {
   });
 
   it('should POST /posts to create a post', () => {
-    service.createPost('Title', 'hello world', 'Alice', null).subscribe();
+    service.createPost('Title', 'hello world', false, null).subscribe();
     const req = httpMock.expectOne(postsUrl);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toBeInstanceOf(FormData);
     expect((req.request.body as FormData).get('title')).toBe('Title');
     expect((req.request.body as FormData).get('content')).toBe('hello world');
-    expect((req.request.body as FormData).get('author')).toBe('Alice');
+    expect((req.request.body as FormData).get('is_anonymous')).toBe('false');
+    expect((req.request.body as FormData).has('author')).toBe(false);
     req.flush({
       id: 1,
       title: 'Title',
@@ -49,9 +50,10 @@ describe('PostsDataAccessService', () => {
 
   it('should include the image in the FormData when provided', () => {
     const file = new File(['fake-bytes'], 'test.png', { type: 'image/png' });
-    service.createPost('Title', 'hello world', 'Alice', file).subscribe();
+    service.createPost('Title', 'hello world', true, file).subscribe();
     const req = httpMock.expectOne(postsUrl);
     expect((req.request.body as FormData).get('image')).toBe(file);
+    expect((req.request.body as FormData).get('is_anonymous')).toBe('true');
     req.flush({
       id: 1,
       title: 'Title',
@@ -83,5 +85,13 @@ describe('PostsDataAccessService', () => {
       downvotes: 1,
       image_url: null,
     });
+  });
+
+  it('should PATCH the owner post privacy', () => {
+    service.setPrivacy(3, true).subscribe();
+    const req = httpMock.expectOne(`${postsUrl}/3/privacy`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ is_private: true });
+    req.flush({ id: 3, is_private: true });
   });
 });

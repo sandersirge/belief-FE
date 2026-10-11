@@ -1,6 +1,6 @@
 import { bootstrapApplication } from '@angular/platform-browser';
 import { appConfig } from './application/belief-shell.config';
-import { BeliefShell } from './application/belief-shell';
+import { BeliefShell } from './application/belief-shell.component';
 
 /**
  * Browser entry point.

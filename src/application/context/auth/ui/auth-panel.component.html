@@ -1,0 +1,136 @@
+<section class="auth-panel" aria-label="Account">
+  @if (!auth.ready()) {
+    <p role="status">Checking your session…</p>
+  } @else if (auth.user(); as user) {
+    <div class="account-row">
+      <span
+        >Signed in as <strong>{{ user.username }}</strong></span
+      >
+      <button type="button" (click)="setMode(mode() === 'password' ? 'login' : 'password')">
+        {{ mode() === 'password' ? 'Cancel password change' : 'Change password' }}
+      </button>
+      @if (mode() !== 'password') {
+        <button type="button" [disabled]="auth.loading()" (click)="auth.logout()">Log out</button>
+      }
+    </div>
+    @if (mode() === 'password') {
+      <form [formGroup]="credentials" (ngSubmit)="submit()">
+        <label for="current-password">Current password</label>
+        <input
+          id="current-password"
+          type="password"
+          autocomplete="current-password"
+          formControlName="currentPassword"
+          required
+        />
+        @if (
+          credentials.controls.currentPassword.touched &&
+          credentials.controls.currentPassword.hasError('required')
+        ) {
+          <p class="field-error">Current password is required.</p>
+        }
+        <label for="new-password">New password</label>
+        <input
+          id="new-password"
+          type="password"
+          autocomplete="new-password"
+          formControlName="newPassword"
+          aria-describedby="new-password-policy"
+          required
+        />
+        @if (
+          credentials.controls.newPassword.touched &&
+          credentials.controls.newPassword.hasError('required')
+        ) {
+          <p class="field-error">New password is required.</p>
+        }
+        @if (
+          credentials.controls.newPassword.touched &&
+          credentials.controls.newPassword.invalid &&
+          !credentials.controls.newPassword.hasError('required')
+        ) {
+          <p class="field-error">New password does not meet the requirements below.</p>
+        }
+        <p id="new-password-policy">
+          Use 8–128 characters including lowercase, uppercase, a number, and a symbol.
+        </p>
+        @if (passwordMismatch()) {
+          <p class="field-error">The new password must differ from the current password.</p>
+        }
+        <button type="submit" [disabled]="auth.loading()">Change password</button>
+      </form>
+    }
+  } @else {
+    <div class="auth-actions" aria-label="Authentication required for account actions">
+      <button type="button" [attr.aria-pressed]="mode() === 'login'" (click)="setMode('login')">
+        Log in
+      </button>
+      <button
+        type="button"
+        [attr.aria-pressed]="mode() === 'register'"
+        (click)="setMode('register')"
+      >
+        Register
+      </button>
+    </div>
+    <form [formGroup]="credentials" (ngSubmit)="submit()">
+      <label for="auth-username">Username</label>
+      <input
+        id="auth-username"
+        type="text"
+        autocomplete="username"
+        formControlName="username"
+        [attr.aria-describedby]="mode() === 'register' ? 'username-policy' : null"
+        required
+      />
+      @if (
+        credentials.controls.username.touched && credentials.controls.username.hasError('required')
+      ) {
+        <p class="field-error">Username is required.</p>
+      }
+      @if (mode() === 'register') {
+        <p id="username-policy">Use 3–32 ASCII letters, numbers, or underscores.</p>
+        @if (
+          credentials.controls.username.touched && credentials.controls.username.hasError('pattern')
+        ) {
+          <p class="field-error">Username does not meet the requirements above.</p>
+        }
+      }
+      <label for="auth-password">Password</label>
+      <input
+        id="auth-password"
+        type="password"
+        [attr.autocomplete]="mode() === 'register' ? 'new-password' : 'current-password'"
+        [attr.minlength]="mode() === 'register' ? 8 : null"
+        [attr.aria-describedby]="mode() === 'register' ? 'password-policy' : null"
+        formControlName="password"
+        required
+      />
+      @if (
+        credentials.controls.password.touched && credentials.controls.password.hasError('required')
+      ) {
+        <p class="field-error">Password is required.</p>
+      }
+      @if (
+        mode() === 'register' &&
+        credentials.controls.password.touched &&
+        credentials.controls.password.invalid &&
+        !credentials.controls.password.hasError('required')
+      ) {
+        <p class="field-error">Password does not meet the requirements below.</p>
+      }
+      @if (mode() === 'register') {
+        <p id="password-policy">
+          Use 8–128 characters including lowercase, uppercase, a number, and a symbol.
+        </p>
+      }
+      <button type="submit" [disabled]="auth.loading()">
+        @if (auth.loading()) {
+          Working…
+        } @else {
+          {{ mode() === 'register' ? 'Create account' : 'Log in' }}
+        }
+      </button>
+    </form>
+  }
+</section>

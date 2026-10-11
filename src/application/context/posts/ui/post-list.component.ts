@@ -1,0 +1,34 @@
+import { Component, DestroyRef, inject } from '@angular/core';
+import { FeedCoordinator } from '../state/feed-coordinator.service';
+import { PostItem } from './post-item.component';
+import { PostForm } from './post-form.component';
+import { ErrorToast } from '../../../shared/ui/error-toast/error-toast.component';
+import { AuthActionsService } from '../../auth/state/auth-actions.service';
+import { SignedOutNotice } from '../../../shared/ui/notifications/signed-out-notice.component';
+
+/**
+ * Routed container for the posts feature.
+ *
+ * Composes the post creation form with the list of existing posts, and wires
+ * the vote events emitted by each {@link PostItem} to {@link FeedCoordinator}.
+ * It holds no state of its own — the service is the single source of truth, so
+ * the template re-renders automatically when the posts signal changes.
+ */
+@Component({
+  selector: 'app-post-list',
+  imports: [PostItem, PostForm, ErrorToast, SignedOutNotice],
+  styleUrl: './post-list.component.scss',
+  templateUrl: './post-list.component.html',
+})
+export class PostList {
+  /** Source of truth for the posts shown and the target for vote actions. */
+  protected readonly postsState = inject(FeedCoordinator);
+  /** Current account, used to gate vote and privacy controls. */
+  protected readonly auth = inject(AuthActionsService);
+
+  /** Subscribe to authorized live updates and stop the socket when the feed closes. */
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(this.postsState.mount());
+  }
+}

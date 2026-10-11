@@ -1,0 +1,45 @@
+<article [attr.aria-busy]="pending()">
+  <h3 class="title">{{ post().title }}</h3>
+  @if (post().imageUrl) {
+    <img class="post-image" [src]="post().imageUrl" [alt]="post().title" />
+  }
+  <div class="details">
+    <p class="content">{{ post().content }}</p>
+    <p class="author">— {{ post().isAnonymous ? 'anonymous' : post().author }}</p>
+    @if (post().isOwner && canVote()) {
+      <label class="privacy-toggle">
+        <input
+          type="checkbox"
+          [checked]="post().isPrivate"
+          [disabled]="pending()"
+          [attr.aria-label]="post().isPrivate ? 'Make post public' : 'Make post private'"
+          (change)="onPrivacyChange($event)"
+        />
+        {{ post().isPrivate ? 'Private' : 'Public' }}
+      </label>
+    }
+    <div class="votes">
+      <button
+        type="button"
+        [attr.aria-pressed]="post().userVote === 'up'"
+        [disabled]="!canVote() || pending()"
+        [attr.aria-label]="canVote() ? 'Upvote post' : 'Log in to vote on this post'"
+        (click)="upvote.emit(post().id)"
+      >
+        👍 {{ post().upvotes }}
+      </button>
+      <button
+        type="button"
+        [attr.aria-pressed]="post().userVote === 'down'"
+        [disabled]="!canVote() || pending()"
+        [attr.aria-label]="canVote() ? 'Downvote post' : 'Log in to vote on this post'"
+        (click)="downvote.emit(post().id)"
+      >
+        👎 {{ post().downvotes }}
+      </button>
+    </div>
+    @if (pending()) {
+      <p role="status">Saving your change…</p>
+    }
+  </div>
+</article>

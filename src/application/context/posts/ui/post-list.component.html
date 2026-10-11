@@ -1,0 +1,26 @@
+<section class="form-section">
+  <app-post-form />
+</section>
+<app-signed-out-notice />
+
+@if (postsState.loading()) {
+  <p class="status-message">Loading posts…</p>
+}
+
+<app-error-toast
+  [messages]="postsState.error() ? [postsState.error()!] : []"
+  (dismissed)="postsState.dismissError()"
+/>
+
+<section class="posts-section">
+  @for (post of postsState.posts(); track post.id) {
+    <app-post-item
+      [post]="post"
+      [canVote]="!!auth.user()"
+      [pending]="postsState.pendingPostIds().has(post.id)"
+      (upvote)="postsState.upvote($event)"
+      (downvote)="postsState.downvote($event)"
+      (privacyChanged)="postsState.setPrivacy($event.id, $event.isPrivate)"
+    />
+  }
+</section>

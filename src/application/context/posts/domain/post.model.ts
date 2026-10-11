@@ -1,19 +1,14 @@
-/**
- * Which way the current user has voted on a post, or `null` when they have not
- * voted on it at all.
- */
-export type VoteDirection = 'up' | 'down';
+import type { VoteDirection } from './vote-direction.model';
 
 /**
  * A single post as the frontend models it.
  *
  * This shape matches the backend's post payload (see `docs/design.md`),
- * including `userVote`: the backend derives this from an HTTP-only
- * `voter_id` cookie (set automatically on the first posts request) and
- * returns it on every post so the UI can render a pressed state. Voting is a
- * per-voter toggle on the backend — clicking the same direction again undoes
- * it, and clicking the opposite direction switches it — not "one vote per
- * click"; see `docs/design.md#api-endpoints` in the backend repo.
+ * including `userVote`: the backend derives this from the authenticated
+ * account's session and returns it on every post so the UI can render a
+ * pressed state. Voting is one vote per account and post; clicking the same
+ * direction removes it and clicking the opposite direction switches it.
+ * Ownership and visibility must be enforced by the backend.
  */
 export interface Post {
   /** Unique identifier, assigned by the backend. */
@@ -32,4 +27,10 @@ export interface Post {
   downvotes: number;
   /** This browser's vote on the post, or `null` if it has not voted. */
   userVote: VoteDirection | null;
+  /** True when the authenticated account owns this post. */
+  isOwner: boolean;
+  /** Whether this post is visible only to its owner. */
+  isPrivate: boolean;
+  /** Whether the post's displayed author is anonymous. */
+  isAnonymous: boolean;
 }
