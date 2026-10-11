@@ -23,6 +23,12 @@ test.describe('smoke', { tag: '@smoke' }, () => {
       }
       await route.fulfill({ json: [] });
     });
+    await page.route('**/auth/me', async (route) => {
+      await route.fulfill({ json: { id: 1, username: 'smoke' } });
+    });
+    await page.routeWebSocket('ws://localhost:8000/ws/posts', (socket) =>
+      socket.onMessage((message) => socket.send(message)),
+    );
   });
 
   test.describe('deployed integration smoke', () => {

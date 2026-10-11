@@ -7,6 +7,8 @@
   - [Line endings](#line-endings)
 - [Run the application](#run-the-application)
   - [Running alongside the backend](#running-alongside-the-backend)
+    - [Local credentialed CORS checklist](#local-credentialed-cors-checklist)
+    - [Production proxy and HTTPS checklist](#production-proxy-and-https-checklist)
 - [Tooling status](#tooling-status)
 - [Browse the API documentation](#browse-the-api-documentation)
 - [Run tests](#run-tests)
@@ -83,26 +85,37 @@ Then open:
 http://localhost:4200
 ```
 
-The page reloads automatically whenever a source file changes. You should see a heading reading
-`Welcome to Belief Reddit!`, a form for writing a post, and — once you submit one — the post with
-upvote and downvote buttons.
+The page reloads automatically whenever a source file changes. Use the navbar's **Account** icon
+for account actions. See [Application surface](design.md#application-surface) for interaction
+behavior and [feed lifecycle](design.md#bidirectional-live-updates) for console diagnostics.
 
 ### Running alongside the backend
 
-`PostsStateService` (via `PostsDataAccessService`) calls the real backend over HTTP, so the backend
-must be running for the posts feed to load, submit, or vote successfully. Run both applications at
-the same time in separate terminals: the backend on `http://localhost:8000` (see the backend repo's
-`docs/dev.md`) and this app on `http://localhost:4200` (`npm start`). The backend's CORS
-configuration already allows that origin, so no extra setup is needed. For the full cross-repo setup
-walkthrough, see
+The backend must be running for feed loading and authenticated actions. Use the numbered
+cross-repository walkthrough in
 [belief-docs/docs/full-stack-setup.md](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/full-stack-setup.md).
+The [shared API contract](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/api-contract.md#verification-and-scope)
+records the matching backend revision's verification scope, not proof of production deployment.
 
-The backend base URL is not hard-coded — it comes from `src/environments/environment.development.ts`
-(`apiBaseUrl: 'http://localhost:8000'`), which Angular's `fileReplacements` swaps in automatically
-for the `development` build configuration used by `npm start`. If the backend runs on a different
-host or port locally, update that file. If the backend is not running, the page still loads but
-shows the "Loading posts…" / error state from `post-list.html` instead of any posts. See
-[design.md](design.md#api-endpoints) for the endpoints involved.
+The backend base URL is not hard-coded — by default it comes from
+`src/environments/environment.development.ts` (`apiBaseUrl: 'http://localhost:8000'`), which
+Angular's `fileReplacements` swaps in for `npm start`. If the backend runs on a different host or
+port, update that file. If the backend is not running, the app still loads but the feed shows its
+loading/error state. See [design.md](design.md#api-endpoints) for endpoint paths.
+
+#### Local credentialed CORS checklist
+
+The canonical checklist is shared [Ports, URLs and CORS](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/full-stack-setup.md#ports-urls-and-cors).
+Keep the FE browser hostname consistent with its configured API hostname; changing
+`environment.development.ts` alone does not configure backend CORS or Origin validation.
+
+#### Production proxy and HTTPS checklist
+
+Coordinate with the BE/provisioning owner using the shared
+[proxy and session integration](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/deployment.md#proxy-and-session-integration)
+and [deployment checklist](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/deployment.md#deployment-checklist).
+Protocol caveats, including missing-Origin handling and no CSRF-token protocol, are in
+[contract limitations](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/api-contract.md#deployment-requirements-and-remaining-limitations).
 
 To build the production bundle into `dist/`:
 
@@ -122,7 +135,7 @@ The following tooling is currently present and usable in local development:
 
 | Tool                | Status                                                                             | Local usage                                                                          |
 | ------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Angular CLI         | Pinned in `../package.json`                                                        | `npm start`, `npm run build`, `npx ng generate component <name>`                     |
+| Angular CLI         | Pinned in `../package.json`                                                        | `npm start`, `npm run build`, `npx ng generate component <name> --type component`    |
 | Vitest              | Runner for `@angular/build:unit-test`; config in `../angular.json`                 | `npm test`, `npm run test:ci`                                                        |
 | Istanbul coverage   | `@vitest/coverage-istanbul`; thresholds in `../angular.json`                       | `npm run test:coverage`                                                              |
 | Playwright          | Pinned in `../package.json`; config in `../playwright.config.ts`                   | `npm run e2e`, `npm run e2e:ui`, `npm run smoke`                                     |
@@ -130,10 +143,22 @@ The following tooling is currently present and usable in local development:
 | Prettier            | Config in `../.prettierrc`, ignores in `../.prettierignore`                        | `npm run format`, `npm run format:check`                                             |
 | TypeScript compiler | Configs in `../tsconfig.app.json`, `../tsconfig.spec.json`, `../tsconfig.e2e.json` | `npm run typecheck`                                                                  |
 | Husky + lint-staged | Hook in `../.husky/pre-commit`, config in `../package.json`                        | Runs automatically on `git commit`; `npx lint-staged` to run manually                |
-| Compodoc            | Config in `../tsconfig.doc.json`; output in `../documentation/` (git-ignored)      | `npm run docs`, `npm run docs:serve`                                                 |
+| Compodoc 2          | Config in `../tsconfig.doc.json`; output in `../documentation/` (git-ignored)      | `npm run docs`, `npm run docs:serve`                                                 |
 | GitLab CI/CD        | Configured in `../.gitlab-ci.yml`                                                  | CI runs build, lint/format, type-check, unit tests with coverage, and Playwright e2e |
 
+Dependency declarations are in `../package.json`; exact resolutions are in `../package-lock.json`.
+The current declared version families are:
+
+- Runtime: Angular 22.1, RxJS 7.8, tslib 2.3; TypeScript 6.0 and Angular CLI/build 22.1.7.
+- Tests: Vitest `^4.0.8` (lockfile resolves 4.1.x), jsdom `^28.0.0`,
+  `@vitest/coverage-istanbul` `^4.1.11`, Playwright 1.63.
+- Quality/docs: ESLint 9, angular-eslint 22.5, typescript-eslint 8.70,
+  eslint-config-prettier 10.1, Prettier 3, Husky 9, lint-staged 17, Compodoc 2.
+
 ## Browse the API documentation
+
+Follow the canonical [documentation and comments](conventions.md#documentation-and-comments)
+and [file naming](conventions.md#file-and-symbol-naming) conventions.
 
 The codebase is documented with TSDoc comments. Compodoc turns those into a browsable reference
 covering every component, service, interface, route, and the module dependency graph.
@@ -144,7 +169,7 @@ Generate the documentation into `documentation/`:
 npm run docs
 ```
 
-Generate it and serve it with live reload — this is the documentation web server:
+Generate it and serve it — this is the documentation web server:
 
 ```powershell
 npm run docs:serve
@@ -212,6 +237,13 @@ npm run e2e
 Playwright starts the development server itself (`npm start -- --port 4200`), waits for
 `http://localhost:4200`, runs the specs in `e2e/`, and shuts the server down afterwards. If a dev
 server is already running locally, it is reused.
+
+`e2e/account.spec.ts` uses HTTP/WebSocket mocks for login, registration, logout failure, expiry,
+reconnect and modal keyboard/focus flows. It measures centered branding, narrow-viewport bounds,
+equal notification widths, long-message wrapping, non-overlap and brighter hover backgrounds.
+Its narrow-screen screenshot is written under the ignored `test-results` directory.
+Accessibility template lint and keyboard/layout/contrast checks are not a substitute for AXE:
+AXE is not installed in this repository, so no automated AXE pass is claimed.
 
 To debug interactively in the Playwright UI:
 
@@ -368,21 +400,11 @@ The host is
 `belief-reddit-vm.cloud.ut.ee`. Production Angular requests use same-origin `/api`; local
 `ng serve` keeps using `http://localhost:8000`.
 
-**Coordinate these prerequisites with the BE/Ansible owner before enabling deployment:**
-
-- Nginx must serve `/var/www/belief`, strip `/api/` when proxying to FastAPI, serve `/uploads/`
-  independently of the frontend root, and support Angular route fallback to `index.html`.
-- BE must set `PUBLIC_BASE_URL=""` so image responses use `/uploads/...`, and keep uploads outside
-  frontend release directories. FE never copies or changes uploads.
-- Provision `/var/www/belief-releases/` for the deploy user `centos`, readable/traversable by Nginx.
-  Ansible must install the root-owned `/usr/local/sbin/belief-activate-frontend` helper and grant
-  `centos` passwordless sudo for that helper only. It validates the completed release, restores
-  SELinux web-content labels, and atomically switches `/var/www/belief`. The deploy user does not
-  need write access to the shared `/var/www` directory.
-- `/var/www/belief` must be absent or an existing symlink. An existing real directory is rejected,
-  never deleted or overwritten; its migration belongs to provisioning.
-- Install SSH, sudo, tar, and the activation helper's required Unix utilities on the VM; confirm DNS,
-  verified SSH host keys, HTTPS, and backend availability before the first deployment.
+**Before enabling deployment**, coordinate shared infrastructure prerequisites using
+[deployment ownership](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/deployment.md#deployment-ownership)
+and the [deployment checklist](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/deployment.md#deployment-checklist).
+That guide owns service topology, proxy/session integration, persistent uploads, release-directory
+permissions and activation-helper provisioning. FE never copies or changes uploads.
 
 Set these GitLab **Settings → CI/CD → Variables** for the FE project:
 
@@ -424,18 +446,21 @@ No live VM deployment is performed as part of implementing these repository chan
 
 ## Development workflow
 
-This repo follows a **trunk-based workflow** (see [../README.md](../README.md#branching--merge-strategy)
-for the policy, including branch naming, commit message, and merge request title conventions). Steps
-to follow day-to-day:
+Use the shared [branching workflow](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/branching.md)
+for Git steps and branch/commit/MR naming. FE review checks are governed by
+[Testing and quality gates](conventions.md#testing-and-quality-gates).
 
-1. Pull the latest changes from `main`.
-2. Create a single short-lived feature branch from `main`, named `feature-Belief-FE-...` or
-   `fix-Belief-FE-...`.
-3. Make code changes locally, committing with messages starting `Belief: ...`.
-4. Run formatting, linting, type checks, unit tests with coverage, and the end-to-end suite before
-   committing.
-5. Push the branch and open a merge request titled `Belief (FE): ...` the same day, aiming to merge
-   within one day of creating the branch.
+Run the relevant FE checks before review; the complete local sequence is:
+
+```powershell
+npm run format:check
+npm run lint
+npm run typecheck
+npm run build
+npm run test:coverage
+npm run docs:coverage
+npm run e2e
+```
 
 ## Troubleshooting
 

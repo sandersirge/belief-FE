@@ -1,32 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../../environments/environment';
-
-/** Shape of a post exactly as the backend sends and receives it. */
-export interface PostDto {
-  /** Unique identifier, assigned by the backend. */
-  id: number;
-  /** The post's title, exactly as the author typed it. */
-  title: string;
-  /** The post's body text, exactly as the author typed it. */
-  content: string;
-  /** Display name of the author, or `'anonymous'` when none was supplied. */
-  author: string;
-  /** Number of upvotes the post has received. */
-  upvotes: number;
-  /** Number of downvotes the post has received. */
-  downvotes: number;
-  /** URL of the post's attached image, or `null` if none was uploaded. */
-  image_url: string | null;
-  /** The current voter's vote on this post, or `null` if they haven't voted. */
-  user_vote: 'up' | 'down' | null;
-}
+import type { PostDto } from './post.dto';
 
 /**
  * Raw HTTP access to the backend's posts REST API (see `docs/design.md`).
  *
  * Contains no signals and no derived state — it only issues requests and
- * returns their responses as observables. {@link PostsStateService} is the
+ * returns their responses as observables. {@link FeedCoordinator} is the
  * sole consumer; it owns all application-visible state and orchestration.
  */
 @Injectable({ providedIn: 'root' })
@@ -43,19 +24,18 @@ export class PostsDataAccessService {
   }
 
   /**
-   * `POST /posts` — create a post.
+   * `POST /posts` — create a post owned by the authenticated account.
    *
    * @param title - The title of the post.
    * @param content - The body text of the post.
-   * @param author - Display name of the author. Blank or whitespace-only
-   *   values are defaulted to `'anonymous'` by the backend, not here.
+   * @param isAnonymous - Whether the post should display the anonymous author label.
    * @param image - An optional image file to attach to the post.
    */
-  createPost(title: string, content: string, author: string, image: File | null) {
+  createPost(title: string, content: string, isAnonymous: boolean, image: File | null) {
     const formData = new FormData();
     formData.append('title', title);
     formData.append('content', content);
-    formData.append('author', author);
+    formData.append('is_anonymous', String(isAnonymous));
     if (image) {
       formData.append('image', image);
     }
@@ -80,6 +60,15 @@ export class PostsDataAccessService {
     return this.http.post<PostDto>(
       `${this.postsUrl}/${id}/downvote`,
       {},
+      { withCredentials: true },
+    );
+  }
+
+  /** `PATCH /posts/{id}/privacy` — set the owner's post visibility. */
+  setPrivacy(id: number, isPrivate: boolean) {
+    return this.http.patch<PostDto>(
+      `${this.postsUrl}/${id}/privacy`,
+      { is_private: isPrivate },
       { withCredentials: true },
     );
   }
