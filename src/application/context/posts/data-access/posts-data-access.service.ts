@@ -64,7 +64,12 @@ export class PostsDataAccessService {
     );
   }
 
-  /** `PATCH /posts/{id}/privacy` — set the owner's post visibility. */
+  /**
+   * `PATCH /posts/{id}/privacy` — set the owner's post visibility.
+   *
+   * @param id - The id of the post to update.
+   * @param isPrivate - Whether only the owner should see the post.
+   */
   setPrivacy(id: number, isPrivate: boolean) {
     return this.http.patch<PostDto>(
       `${this.postsUrl}/${id}/privacy`,

@@ -6,19 +6,19 @@
   <div class="details">
     <p class="content">{{ post().content }}</p>
     <p class="author">— {{ post().isAnonymous ? 'anonymous' : post().author }}</p>
-    @if (post().isOwner && canVote()) {
-      <label class="privacy-toggle">
-        <input
-          type="checkbox"
-          [checked]="post().isPrivate"
-          [disabled]="pending()"
-          [attr.aria-label]="post().isPrivate ? 'Make post public' : 'Make post private'"
-          (change)="onPrivacyChange($event)"
-        />
-        {{ post().isPrivate ? 'Private' : 'Public' }}
-      </label>
-    }
     <div class="votes">
+      @if (post().isOwner && canVote()) {
+        <label class="privacy-toggle">
+          <input
+            type="checkbox"
+            role="switch"
+            [checked]="post().isPrivate"
+            [disabled]="pending()"
+            (change)="onPrivacyChange($event)"
+          />
+          Private
+        </label>
+      }
       <button
         type="button"
         [attr.aria-pressed]="post().userVote === 'up'"
