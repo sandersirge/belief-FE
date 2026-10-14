@@ -36,13 +36,16 @@ export class PostItem {
   readonly privacyChanged = output<{ id: number; isPrivate: boolean }>();
 
   /**
-   * Emit the selected privacy value from the native checkbox.
+   * Request the selected privacy value without letting the native control drift from the server.
    *
    * @param event - The native checkbox change event.
    */
   protected onPrivacyChange(event: Event): void {
-    if (event.target instanceof HTMLInputElement) {
-      this.privacyChanged.emit({ id: this.post().id, isPrivate: event.target.checked });
-    }
+    if (!(event.target instanceof HTMLInputElement)) return;
+    const requested = event.target.checked;
+    // A failed request leaves `isPrivate` unchanged, so the `[checked]` binding would never reset
+    // the native box. Show the confirmed state until the server response updates the post.
+    event.target.checked = this.post().isPrivate;
+    this.privacyChanged.emit({ id: this.post().id, isPrivate: requested });
   }
 }
