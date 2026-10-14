@@ -1,24 +1,34 @@
 <article [attr.aria-busy]="pending()">
-  <h3 class="title">{{ post().title }}</h3>
+  <header class="post-header">
+    <h3 class="title">{{ post().title }}</h3>
+    @if (post().isOwner && canVote()) {
+      <div class="privacy-toggle" role="group" aria-label="Post visibility">
+        <button
+          type="button"
+          [attr.aria-pressed]="!post().isPrivate"
+          [disabled]="pending()"
+          (click)="requestPrivacy(false)"
+        >
+          Public
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="post().isPrivate"
+          [disabled]="pending()"
+          (click)="requestPrivacy(true)"
+        >
+          Private
+        </button>
+      </div>
+    }
+  </header>
   @if (post().imageUrl) {
     <img class="post-image" [src]="post().imageUrl" [alt]="post().title" />
   }
   <div class="details">
     <p class="content">{{ post().content }}</p>
     <p class="author">— {{ post().isAnonymous ? 'anonymous' : post().author }}</p>
-    <div class="votes">
-      @if (post().isOwner && canVote()) {
-        <label class="privacy-toggle">
-          <input
-            type="checkbox"
-            role="switch"
-            [checked]="post().isPrivate"
-            [disabled]="pending()"
-            (change)="onPrivacyChange($event)"
-          />
-          Private
-        </label>
-      }
+    <div class="votes" [attr.title]="canVote() ? null : 'Log in to vote'">
       <button
         type="button"
         [attr.aria-pressed]="post().userVote === 'up'"

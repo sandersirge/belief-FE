@@ -88,7 +88,22 @@ describe('PostItem', () => {
     expect(downButton.disabled).toBe(true);
     expect(upButton.getAttribute('aria-label')).toBe('Log in to vote on this post');
     expect(fixture.nativeElement.textContent).not.toContain('Log in to vote');
+    expect(fixture.nativeElement.querySelector('.votes').getAttribute('title')).toBe(
+      'Log in to vote',
+    );
   });
+
+  it('should not show the login hint to signed-in voters', () => {
+    const fixture = setup();
+    expect(fixture.nativeElement.querySelector('.votes').hasAttribute('title')).toBe(false);
+  });
+
+  function privacyButtons(fixture: { nativeElement: HTMLElement }) {
+    const [publicButton, privateButton] = Array.from(
+      fixture.nativeElement.querySelectorAll<HTMLButtonElement>('.privacy-toggle button'),
+    );
+    return { publicButton, privateButton };
+  }
 
   it('should show the privacy control only to the owner', () => {
     const visitor = setup();
@@ -98,9 +113,18 @@ describe('PostItem', () => {
     visitor.destroy();
 
     const owner = setup({ isOwner: true, isPrivate: true });
-    const privacyToggle: HTMLInputElement =
-      owner.nativeElement.querySelector('.privacy-toggle input');
-    expect(privacyToggle.checked).toBe(true);
+    const { publicButton, privateButton } = privacyButtons(owner);
+    expect(publicButton.getAttribute('aria-pressed')).toBe('false');
+    expect(privateButton.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('should place the privacy control in the post header next to the title', () => {
+    const fixture = setup({ isOwner: true });
+    const header: HTMLElement = fixture.nativeElement.querySelector('.post-header');
+
+    expect(header.querySelector('.title')).not.toBeNull();
+    expect(header.querySelector('.privacy-toggle')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.votes .privacy-toggle')).toBeNull();
   });
 
   it('should emit the requested privacy state and keep the confirmed state until the server responds', () => {
@@ -108,30 +132,54 @@ describe('PostItem', () => {
     const emitted: { id: number; isPrivate: boolean }[] = [];
     fixture.componentInstance.privacyChanged.subscribe((value) => emitted.push(value));
 
-    const toggle: HTMLInputElement = fixture.nativeElement.querySelector('.privacy-toggle input');
-    toggle.click();
+    const { publicButton, privateButton } = privacyButtons(fixture);
+    privateButton.click();
+    fixture.detectChanges();
 
     expect(emitted).toEqual([{ id: 1, isPrivate: true }]);
-    expect(toggle.checked).toBe(false);
+    expect(privateButton.getAttribute('aria-pressed')).toBe('false');
 
     fixture.componentRef.setInput('post', { ...post, isOwner: true, isPrivate: true });
     fixture.detectChanges();
-    expect(toggle.checked).toBe(true);
+    expect(privateButton.getAttribute('aria-pressed')).toBe('true');
+    expect(publicButton.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('should expose the privacy control as a switch named by its visible label', () => {
+  it('should not emit when the already selected visibility is chosen again', () => {
     const fixture = setup({ isOwner: true });
-    const toggle: HTMLInputElement = fixture.nativeElement.querySelector('.privacy-toggle input');
+    const emitted: { id: number; isPrivate: boolean }[] = [];
+    fixture.componentInstance.privacyChanged.subscribe((value) => emitted.push(value));
 
-    expect(toggle.getAttribute('role')).toBe('switch');
-    expect(toggle.hasAttribute('aria-label')).toBe(false);
-    expect(fixture.nativeElement.querySelector('.privacy-toggle').textContent).toContain('Private');
+    privacyButtons(fixture).publicButton.click();
+
+    expect(emitted).toEqual([]);
+  });
+
+  it('should expose the privacy control as a labelled group of Public and Private buttons', () => {
+    const fixture = setup({ isOwner: true });
+    const group: HTMLElement = fixture.nativeElement.querySelector('.privacy-toggle');
+    const { publicButton, privateButton } = privacyButtons(fixture);
+
+    expect(group.getAttribute('role')).toBe('group');
+    expect(group.getAttribute('aria-label')).toBe('Post visibility');
+    expect(publicButton.textContent?.trim()).toBe('Public');
+    expect(privateButton.textContent?.trim()).toBe('Private');
+  });
+
+  it('should disable the privacy control while a change is saving', () => {
+    const fixture = setup({ isOwner: true });
+    fixture.componentRef.setInput('pending', true);
+    fixture.detectChanges();
+    const { publicButton, privateButton } = privacyButtons(fixture);
+
+    expect(publicButton.disabled).toBe(true);
+    expect(privateButton.disabled).toBe(true);
   });
 
   it('should let the owner of an anonymous post change its privacy', () => {
     const fixture = setup({ isOwner: true, isAnonymous: true, author: 'anonymous' });
 
-    expect(fixture.nativeElement.querySelector('.privacy-toggle input')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.privacy-toggle')).not.toBeNull();
     expect(fixture.nativeElement.textContent).toContain('— anonymous');
   });
 

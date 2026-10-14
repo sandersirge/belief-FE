@@ -17,10 +17,21 @@ article {
   }
 }
 
+// Three columns keep the title centred while the owner's visibility control sits top-right.
+.post-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content) minmax(0, 1fr);
+  align-items: start;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
 .title {
-  margin: 0 0 0.75rem;
+  grid-column: 2;
+  margin: 0;
   color: var(--color-text);
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .post-image {
@@ -90,11 +101,47 @@ button:disabled {
   opacity: 0.6;
 }
 
+// Segmented Public/Private control: the shared pressed-button style with joined segments.
 .privacy-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--color-text-muted);
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  display: inline-flex;
+
+  button {
+    font-size: 0.85rem;
+  }
+
+  button:first-child {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  button:last-child {
+    margin-left: -1px;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  button:hover,
+  button:focus-visible {
+    position: relative;
+  }
+}
+
+@media (max-width: 30rem) {
+  .post-header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .title {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .privacy-toggle {
+    grid-column: 1;
+  }
 }
 
 .auth-required {

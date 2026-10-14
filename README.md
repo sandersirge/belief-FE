@@ -35,6 +35,10 @@ TypeScript.
 
 ### Getting Started
 
+Prerequisites: Node.js 24 LTS (24.15+) with npm 12, and Git. Install Node.js with the standalone
+installer, Chocolatey (`choco install nodejs-lts`) or nvm — see
+[dev.md](docs/dev.md#install-nodejs-and-npm) for each option.
+
 ```powershell
 # Install application and development dependencies (also enables local Git hooks)
 npm install
@@ -62,6 +66,9 @@ This frontend consumes the backend's API (`belief-BE`) — see the
 and [FE integration design](docs/design.md#authentication-and-realtime-contract).
 To run both applications together locally, see
 [belief-docs/docs/full-stack-setup.md](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/full-stack-setup.md).
+The frontend emits no metrics; application metrics come from the backend (see the shared
+[metrics and monitoring](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/deployment.md#metrics-and-monitoring)
+notes).
 
 For the generated frontend source reference, see [Browse the API documentation](docs/dev.md#browse-the-api-documentation).
 
