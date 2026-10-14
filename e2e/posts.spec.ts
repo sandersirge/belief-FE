@@ -450,7 +450,71 @@ test.describe('posts feature', () => {
       });
     });
     await page.goto('/');
-    await page.getByRole('checkbox', { name: 'Make post private' }).check();
-    await expect(page.getByText('Private', { exact: true })).toBeVisible();
+    const toggle = page.getByRole('switch', { name: 'Private' });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+  });
+
+  test('keeps a post public and explains the failure when privacy cannot be saved', async ({
+    page,
+  }) => {
+    await mockCurrentUser(page, 'ada');
+    await mockGetPosts(page, [
+      {
+        id: 5,
+        title: 'Owner post',
+        content: 'Still public',
+        author: 'ada',
+        upvotes: 0,
+        downvotes: 0,
+        image_url: null,
+        user_vote: null,
+        is_private: false,
+        is_anonymous: false,
+        is_owner: true,
+      },
+    ]);
+    await page.route(`${BACKEND_ORIGIN}/posts/5/privacy`, async (route) => {
+      if (route.request().method() !== 'PATCH') {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 500,
+        json: { detail: 'Internal Server Error' },
+        headers: corsHeaders(route),
+      });
+    });
+
+    await page.goto('/');
+    const toggle = page.getByRole('switch', { name: 'Private' });
+    await toggle.click();
+
+    await expect(page.getByRole('alert')).toHaveText(/could not update post privacy/i);
+    await expect(toggle).not.toBeChecked();
+  });
+
+  test('does not offer the privacy control on posts the viewer does not own', async ({ page }) => {
+    await mockCurrentUser(page, 'bob');
+    await mockGetPosts(page, [
+      {
+        id: 6,
+        title: 'Someone else',
+        content: 'Not mine',
+        author: 'ada',
+        upvotes: 0,
+        downvotes: 0,
+        image_url: null,
+        user_vote: null,
+        is_private: false,
+        is_anonymous: false,
+        is_owner: false,
+      },
+    ]);
+
+    await page.goto('/');
+    await expect(page.getByText('Not mine')).toBeVisible();
+    await expect(page.getByRole('switch')).toHaveCount(0);
   });
 });
