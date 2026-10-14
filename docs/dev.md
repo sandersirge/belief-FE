@@ -3,6 +3,7 @@
 ## Table of contents
 
 - [Prerequisites](#prerequisites)
+  - [Install Node.js and npm](#install-nodejs-and-npm)
 - [Clone and set up](#clone-and-set-up)
   - [Line endings](#line-endings)
 - [Run the application](#run-the-application)
@@ -32,22 +33,60 @@
 
 ## Prerequisites
 
-- Node.js 22 or newer (CI runs Node 24.15)
-- npm 12 (pinned via the `packageManager` field in `../package.json`)
-- Git
-- A terminal such as PowerShell, cmd, or bash
+The bare minimum for a fresh machine; each item is installed once:
+
+- **Node.js 24 LTS**, 24.15 or newer (CI runs `node:24.15`). Angular also
+  accepts 22.22.3+ or 26+, but not Node 23 or 25.
+- **npm 12** (pinned via the `packageManager` field in `../package.json`).
+  npm ships with Node.js; upgrade the bundled one with `npm install -g npm@12`.
+- **Git** (`winget install Git.Git` on Windows).
+- A terminal such as PowerShell, cmd, or bash.
+
+### Install Node.js and npm
+
+Pick **one** of the following; don't mix them, or several `node` versions end
+up competing on `PATH`.
+
+- **Standalone installer** — download the 24.x LTS Windows Installer (`.msi`)
+  from [nodejs.org](https://nodejs.org/en/download) and run it with the default
+  options, which include npm and add both to `PATH`.
+- **Chocolatey** — from an elevated PowerShell:
+
+  ```powershell
+  choco install nodejs-lts
+  ```
+
+- **nvm** (lets you switch Node versions per project) — on Windows install
+  [nvm-windows](https://github.com/coreybutler/nvm-windows)
+  (`winget install CoreyButler.NVMforWindows` or `choco install nvm`), then in
+  a new elevated terminal:
+
+  ```powershell
+  nvm install 24.15.0
+  nvm use 24.15.0
+  ```
+
+  On macOS/Linux use [nvm](https://github.com/nvm-sh/nvm) the same way
+  (`nvm install 24 && nvm use 24`).
+
+Then open a **new** terminal, upgrade npm and confirm the versions:
+
+```powershell
+npm install -g npm@12
+node --version
+npm --version
+```
+
+`node --version` should print `v24.15.0` or newer and `npm --version` `12.x`.
 
 ## Clone and set up
 
 ```powershell
 cd C:\path\to\workspace
-
-git clone <repo-url>
-
+git clone https://gitlab.cs.ut.ee/devops/teams/belief/FE.git
 cd FE
 
 npm install
-
 npx playwright install chromium
 ```
 
@@ -147,13 +186,12 @@ The following tooling is currently present and usable in local development:
 | GitLab CI/CD        | Configured in `../.gitlab-ci.yml`                                                  | CI runs build, lint/format, type-check, unit tests with coverage, and Playwright e2e |
 
 Dependency declarations are in `../package.json`; exact resolutions are in `../package-lock.json`.
-The current declared version families are:
+The currently resolved versions are:
 
-- Runtime: Angular 22.1, RxJS 7.8, tslib 2.3; TypeScript 6.0 and Angular CLI/build 22.1.7.
-- Tests: Vitest `^4.0.8` (lockfile resolves 4.1.x), jsdom `^28.0.0`,
-  `@vitest/coverage-istanbul` `^4.1.11`, Playwright 1.63.
-- Quality/docs: ESLint 9, angular-eslint 22.5, typescript-eslint 8.70,
-  eslint-config-prettier 10.1, Prettier 3, Husky 9, lint-staged 17, Compodoc 2.
+- Runtime: Angular 22.1.5, RxJS 7.8.2, tslib 2.8.1; TypeScript 6.0.3 and Angular CLI/build 22.1.7.
+- Tests: Vitest 4.1.11, jsdom 28.1.0, `@vitest/coverage-istanbul` 4.1.11, Playwright 1.63.0.
+- Quality/docs: ESLint 9.39.5, angular-eslint 22.5.0, typescript-eslint 8.70.0,
+  eslint-config-prettier 10.1.8, Prettier 3.9.6, Husky 9.1.7, lint-staged 17.5.1, Compodoc 2.0.0.
 
 ## Browse the API documentation
 

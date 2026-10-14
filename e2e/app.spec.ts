@@ -10,6 +10,6 @@ test.describe('application shell', () => {
   test('serves the document with the expected title', async ({ page }) => {
     await page.goto('/');
 
-    await expect(page).toHaveTitle(/FE/);
+    await expect(page).toHaveTitle('Belief Reddit');
   });
 });

@@ -450,10 +450,14 @@ test.describe('posts feature', () => {
       });
     });
     await page.goto('/');
-    const toggle = page.getByRole('switch', { name: 'Private' });
-    await expect(toggle).not.toBeChecked();
-    await toggle.click();
-    await expect(toggle).toBeChecked();
+    const visibility = page.getByRole('group', { name: 'Post visibility' });
+    const publicButton = visibility.getByRole('button', { name: 'Public' });
+    const privateButton = visibility.getByRole('button', { name: 'Private' });
+    await expect(publicButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(privateButton).toHaveAttribute('aria-pressed', 'false');
+    await privateButton.click();
+    await expect(privateButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(publicButton).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('keeps a post public and explains the failure when privacy cannot be saved', async ({
@@ -488,11 +492,18 @@ test.describe('posts feature', () => {
     });
 
     await page.goto('/');
-    const toggle = page.getByRole('switch', { name: 'Private' });
-    await toggle.click();
+    const visibility = page.getByRole('group', { name: 'Post visibility' });
+    await visibility.getByRole('button', { name: 'Private' }).click();
 
     await expect(page.getByRole('alert')).toHaveText(/could not update post privacy/i);
-    await expect(toggle).not.toBeChecked();
+    await expect(visibility.getByRole('button', { name: 'Public' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(visibility.getByRole('button', { name: 'Private' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 
   test('does not offer the privacy control on posts the viewer does not own', async ({ page }) => {
@@ -515,6 +526,6 @@ test.describe('posts feature', () => {
 
     await page.goto('/');
     await expect(page.getByText('Not mine')).toBeVisible();
-    await expect(page.getByRole('switch')).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Post visibility' })).toHaveCount(0);
   });
 });
