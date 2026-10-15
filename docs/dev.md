@@ -22,6 +22,7 @@
 - [Run pre-commit checks](#run-pre-commit-checks)
 - [GitLab CI/CD](#gitlab-cicd)
   - [Static VM deployment](#static-vm-deployment)
+- [Dependency updates](#dependency-updates)
 - [Development workflow](#development-workflow)
 - [Troubleshooting](#troubleshooting)
   - [Command not found or a dependency is missing](#command-not-found-or-a-dependency-is-missing)
@@ -481,6 +482,25 @@ A smoke failure fails the pipeline but does not automatically roll back a releas
 Playwright artifacts and coordinate an atomic symlink rollback to a retained release with the
 VM owner. FE jobs never change Nginx, TLS, systemd, PostgreSQL, backend code, or persistent uploads.
 No live VM deployment is performed as part of implementing these repository changes.
+
+## Dependency updates
+
+Version bumps come from the self-hosted **Renovate** bot rather than by hand:
+
+- every Monday, one `Belief (FE): Update all non-major dependencies` MR with all patch/minor npm
+  and CI-image updates (ranges in `../package.json` are bumped and `../package-lock.json`
+  regenerated);
+- the Playwright CI image and `@playwright/test` always arrive together in a separate `Playwright`
+  MR, so the e2e browser matches the test runner;
+- a monthly lock-file refresh for indirect dependencies;
+- major updates (e.g. TypeScript, Vitest, ESLint) wait on the **Dependency Dashboard** issue until
+  someone ticks them.
+
+Review these MRs like any other: let CI (unit, build, e2e) pass, then merge. The rules are in
+`../renovate.json`; the runner, token and review checklist are in the shared
+[dependency updates guide](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/dependency-updates.md).
+Validate a changed `renovate.json` with
+`npx --yes --package renovate@44.160.1 renovate-config-validator --strict`.
 
 ## Development workflow
 

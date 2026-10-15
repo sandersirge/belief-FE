@@ -163,6 +163,6 @@ Git steps and naming conventions are the shared policy in
 - [x] Public feed and authenticated account/post/privacy/realtime integration implemented
 - [x] Local quality tooling, source documentation, SAST and secret detection configured
 - [x] Static release deployment and deployed read-only smoke workflow configured
-- [ ] Matching auth/realtime backend revision verified in production — local branch verification is not deployment proof
+- [x] Matching auth/realtime backend revision verified in production (feed, account, images and live updates over HTTPS on the VM)
 - [ ] Automated axe checks — not installed; see [accessibility](docs/conventions.md#accessibility)
 - [ ] SonarQube / SonarCloud — optional, not set up
