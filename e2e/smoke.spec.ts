@@ -105,4 +105,29 @@ test.describe('smoke', { tag: '@smoke' }, () => {
 
     expect(consoleErrors).toEqual([]);
   });
+
+  test('redirects unknown paths to the feed', async ({ page }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() !== 'error') {
+        return;
+      }
+      const source = message.location().url;
+      const expectedSignedOut =
+        source !== '' &&
+        new URL(source).pathname.endsWith('/auth/me') &&
+        message.text().includes('401');
+      if (!expectedSignedOut) {
+        consoleErrors.push(message.text());
+      }
+    });
+    page.on('pageerror', (error) => consoleErrors.push(error.message));
+
+    const response = await page.goto('/does-not-exist');
+
+    expect(response?.status()).toBeLessThan(400);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(consoleErrors).toEqual([]);
+  });
 });
