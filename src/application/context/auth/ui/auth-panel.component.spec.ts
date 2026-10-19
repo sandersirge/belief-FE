@@ -17,6 +17,23 @@ describe('AuthPanel', () => {
 
   afterEach(() => httpMock.verify());
 
+  it('renders a script-like username as text', () => {
+    const fixture = TestBed.createComponent(AuthPanel);
+    httpMock = TestBed.inject(HttpTestingController);
+    const payload = '<script>alert(1)</script><img src=x onerror=alert(1)>';
+    httpMock.expectOne(`${authUrl}/me`).flush({ id: 9, username: payload });
+    fixture.detectChanges();
+
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('script, img')).toBeNull();
+    expect(
+      Array.from(root.querySelectorAll('*')).some((element) =>
+        Array.from(element.attributes).some((attribute) => attribute.name.startsWith('on')),
+      ),
+    ).toBe(false);
+    expect(root.querySelector('.account-row strong')?.textContent).toBe(payload);
+  });
+
   it('validates new passwords, registers, and changes the password with the current password', () => {
     const fixture = TestBed.createComponent(AuthPanel);
     httpMock = TestBed.inject(HttpTestingController);
