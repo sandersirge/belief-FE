@@ -13,4 +13,9 @@ export const routes: Routes = [
     path: '',
     loadComponent: () => import('./context/posts/ui/post-list.component').then((m) => m.PostList),
   },
+  {
+    // Unknown paths (typos, stale links, deep-link reloads) go back to the feed.
+    path: '**',
+    redirectTo: '',
+  },
 ];

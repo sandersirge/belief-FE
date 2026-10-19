@@ -157,6 +157,13 @@ and [deployment checklist](https://gitlab.cs.ut.ee/devops/teams/belief/belief-do
 Protocol caveats, including missing-Origin handling and no CSRF-token protocol, are in
 [contract limitations](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/api-contract.md#deployment-requirements-and-remaining-limitations).
 
+The production build disables Angular's critical-CSS inlining so the generated `index.html` does
+not need inline `<script>` or `<style>` permission. Angular still inserts component styles into
+runtime `<style>` elements, so the CSP needs `style-src 'self' 'unsafe-inline'`. Inline
+styles cannot execute code; keep `script-src` strict and do not add `'unsafe-inline'` or
+`'unsafe-eval'` to it. The policy is enforced by the BE Nginx templates; get
+infrastructure approval before changing it, and keep inlineCritical disabled.
+
 To build the production bundle into `dist/`:
 
 ```powershell
