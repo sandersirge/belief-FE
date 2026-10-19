@@ -1,1 +1,9 @@
 npx lint-staged
+
+# Block commits that add secrets (API keys, tokens, private keys). Staged
+# changes only; --redact keeps any match out of the terminal output.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "gitleaks is not installed; see docs/dev.md#run-pre-commit-checks" >&2
+  exit 1
+fi
+gitleaks git --pre-commit --staged --no-banner --redact --verbose

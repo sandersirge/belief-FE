@@ -139,7 +139,8 @@ rather than being duplicated here.
 
 Vitest, Playwright, ESLint/angular-eslint, Prettier and TypeScript cover local quality checks;
 Husky/lint-staged checks staged files, and Compodoc generates TSDoc reference documentation.
-GitLab runs SAST and secret detection (not a configured dependency-scanning job).
+GitLab runs SAST and secret detection, and a blocking gitleaks `secrets-scan` job fails the pipeline
+on any secret (not a configured dependency-scanning job); husky also runs gitleaks before each commit.
 See [dev.md](docs/dev.md#tooling-status) for the tooling inventory and commands, and
 [conventions.md](docs/conventions.md#testing-and-quality-gates) for required gates.
 

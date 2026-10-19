@@ -59,7 +59,10 @@ describe('AuthPanel', () => {
     fixture.nativeElement.querySelector('#auth-password').dispatchEvent(new Event('input'));
     fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
     const registration = httpMock.expectOne(`${authUrl}/register`);
-    expect(registration.request.body).toEqual({ username: 'ada', password: 'Strong-passphrase1' });
+    expect(registration.request.body).toEqual({
+      username: 'ada',
+      password: 'Strong-passphrase1', // gitleaks:allow (fake test password)
+    });
     registration.flush({ id: 9, username: 'ada' });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Signed in as');
@@ -87,8 +90,8 @@ describe('AuthPanel', () => {
 
     const passwordRequest = httpMock.expectOne(`${authUrl}/password`);
     expect(passwordRequest.request.body).toEqual({
-      current_password: 'Strong-passphrase1',
-      new_password: 'New-passphrase2',
+      current_password: 'Strong-passphrase1', // gitleaks:allow (fake test password)
+      new_password: 'New-passphrase2', // gitleaks:allow (fake test password)
     });
     passwordRequest.flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();

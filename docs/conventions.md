@@ -109,8 +109,8 @@ deployment.
 
 Before requesting review, run the relevant checks from `docs/dev.md`. CI is authoritative and
 requires formatting, lint, type checks, build, unit tests at **90% minimum statement/branch/function/
-line coverage**, the **90% TSDoc coverage** gate, Playwright E2E tests, and GitLab SAST and secret
-detection jobs. Do not lower a gate to make a change pass.
+line coverage**, the **90% TSDoc coverage** gate, Playwright E2E tests, GitLab SAST and secret
+detection, and the blocking gitleaks `secrets-scan` job. Do not lower a gate to make a change pass.
 
 ## Accessibility
 
