@@ -468,13 +468,16 @@ see a half-copied release. Existing releases are retained for rollback; cleanup 
 operator task, not a recursive deletion in the pipeline. A retry gets a new job ID and release
 directory, so an incomplete previous attempt cannot block it.
 
-The deploy job is a blocking manual action in push or manually launched (`web`) pipelines on the
-protected default branch (`main`) when `FE_DEPLOY_ENABLED=true`. The pipeline runs its normal
-build/test jobs first; click **Play** on `deploy` when ready. The public smoke job runs afterward.
-To redeploy without a code change, enable the protected variable and use **Build → Pipelines → Run
-pipeline** on `main`, then click **Play** on `deploy`. Protect `main` against direct pushes so
-push-triggered deployments are post-merge runs. Merge-request, feature-branch, tag, and scheduled
-pipelines do not include deployment jobs.
+The deploy job starts automatically after all earlier pipeline stages succeed for a push or
+manually launched (`web`) pipeline on the protected default branch (`main`), provided
+`FE_DEPLOY_ENABLED=true`. There is no **Play** step. The protected variable remains an explicit
+deployment opt-in and should only be enabled after access and directory permissions are confirmed.
+The public smoke job runs automatically after deployment.
+
+To deploy without a code change, enable the protected variable and use **Build → Pipelines → Run
+pipeline** on `main`; deployment and then public smoke checks start after the pipeline checks
+succeed. Protect `main` against direct pushes so push-triggered deployments are post-merge runs.
+Merge-request, feature-branch, tag, and scheduled pipelines do not include deployment jobs.
 The `production-frontend` resource group serializes deployments; also enable GitLab's
 **Prevent outdated deployment jobs** setting to prevent older pipelines replacing newer releases.
 
