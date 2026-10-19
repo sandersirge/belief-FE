@@ -66,6 +66,26 @@ describe('PostItem', () => {
     expect(text).toContain('Hello');
   });
 
+  it('renders script-like post content, title, and author as text', () => {
+    const payloads = ['<script>alert(1)</script>', '<img src=x onerror=alert(1)>'];
+
+    for (const payload of payloads) {
+      const fixture = setup({ title: payload, content: payload, author: payload });
+      const root: HTMLElement = fixture.nativeElement;
+
+      expect(root.querySelector('script, img')).toBeNull();
+      expect(
+        Array.from(root.querySelectorAll('*')).some((element) =>
+          Array.from(element.attributes).some((attribute) => attribute.name.startsWith('on')),
+        ),
+      ).toBe(false);
+      expect(root.querySelector('.title')?.textContent).toBe(payload);
+      expect(root.querySelector('.content')?.textContent).toBe(payload);
+      expect(root.querySelector('.author')?.textContent).toContain(payload);
+      fixture.destroy();
+    }
+  });
+
   it('should render an image when imageUrl is set', () => {
     const fixture = setup({ imageUrl: '/uploads/posts/test.png' });
     const img = fixture.nativeElement.querySelector('img');
