@@ -21,6 +21,7 @@
 - [Run type checks](#run-type-checks)
 - [Run pre-commit checks](#run-pre-commit-checks)
 - [GitLab CI/CD](#gitlab-cicd)
+  - [Secrets detection](#secrets-detection)
   - [Static VM deployment](#static-vm-deployment)
 - [Dependency updates](#dependency-updates)
 - [Development workflow](#development-workflow)
@@ -393,7 +394,23 @@ npx lint-staged
 
 Once installed, Git runs `lint-staged` before each commit: ESLint with `--fix` followed by Prettier
 on staged `.ts`, `.js`, and `.mjs` files, and Prettier on staged `.html`, `.scss`, `.css`, `.json`,
-`.md`, `.yml`, and `.yaml` files. Unit tests, coverage, and type checks run separately and in CI.
+`.md`, `.yml`, and `.yaml` files. It then runs a [gitleaks](https://github.com/gitleaks/gitleaks)
+secret scan of the staged changes and rejects the commit if it finds a key, token or password
+pattern. Unit tests, coverage, and type checks run separately and in CI.
+
+The secret scan needs the `gitleaks` binary on your `PATH`; the hook stops with a pointer here if it
+is missing. Install it once:
+
+```powershell
+winget install Gitleaks.Gitleaks
+```
+
+On macOS use `brew install gitleaks`; on Linux download a release from the gitleaks GitHub page. To
+scan the staged changes by hand:
+
+```powershell
+gitleaks git --pre-commit --staged --redact --verbose
+```
 
 If the formatter or ESLint changes files, review and stage those changes, then retry the commit. Lint
 errors that cannot be fixed automatically must be resolved before committing. After changing
@@ -410,7 +427,8 @@ dependencies, rerun `npm install`.
 - `test` — `unit-tests` runs `npm run test:coverage` (the 90% gate applies here), publishes the
   `coverage/` directory as an artifact, and feeds the Cobertura report to GitLab for coverage
   annotations; `sast` and `secret_detection` run GitLab's built-in SAST and secret-scanning
-  analyzers
+  analyzers; `secrets-scan` runs gitleaks as a blocking check (see
+  [Secrets detection](#secrets-detection))
 - `e2e` — `e2e-tests` runs Playwright in the official
   `mcr.microsoft.com/playwright:v1.63.0-noble` image (which ships the browser binaries) and uploads
   `playwright-report/` and `test-results/` as artifacts for one week. This run includes the
@@ -437,6 +455,32 @@ show it on the project's Overview page, not just in the README.
 When upgrading the `@playwright/test` dependency, bump the `mcr.microsoft.com/playwright:v<version>-noble`
 image tag in `../.gitlab-ci.yml` to the matching version — Playwright requires the client and the
 browser image to agree.
+
+### Secrets detection
+
+Secrets never live in the repository or in job output:
+
+- **Storage.** The deploy secrets are GitLab CI/CD variables (Settings → CI/CD → Variables):
+  `SSH_PRIVATE_KEY_B64` is protected, masked and hidden, so only protected `main` pipelines receive
+  it and GitLab replaces its value with `[MASKED]` if it is ever printed. `SSH_KNOWN_HOSTS` is a
+  file variable holding public host keys only; `SSH_DEPLOY_USER` and `FE_DEPLOY_ENABLED` are
+  protected, non-secret settings.
+- **Use.** `scripts/deploy-static.sh` decodes the key into a private temporary directory, passes it
+  to `ssh`/`scp` with `-i`, and removes it on exit through a `trap`. It never runs `set -x` or
+  prints the environment.
+- **Before a commit.** The husky hook runs gitleaks on the staged changes (see
+  [Run pre-commit checks](#run-pre-commit-checks)).
+- **In the pipeline.** `secrets-scan` (test stage, image `zricethezav/gitleaks:v8.30.1`,
+  `needs: []` so it starts immediately) runs `gitleaks dir --redact --exit-code 1 .` over the
+  checked-out tree and fails the pipeline on any finding, so `deploy` never runs; `--redact` prints
+  the file and rule but not the secret.
+  `secret_detection` additionally feeds GitLab's security report but never fails a pipeline on its
+  own.
+
+A false positive (for example a deliberately fake password in a test) is allowed with an inline
+`gitleaks:allow` comment on that line, which both the pre-commit hook and `secrets-scan` respect.
+Use a `.gitleaksignore` fingerprint only for content that cannot carry a comment. A real leak is
+never ignored: rotate the secret first, then remove it.
 
 ### Static VM deployment
 
