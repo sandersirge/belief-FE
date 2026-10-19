@@ -16,7 +16,7 @@ stages:
   - smoke
 
 default:
-  image: node:24.15
+  image: node:24.22.0
   before_script:
     - npm ci
 
@@ -82,7 +82,7 @@ e2e-tests:
 
 deploy:
   stage: deploy
-  image: alpine:3.22
+  image: alpine:3.24
   before_script:
     - apk add --no-cache openssh-client
   dependencies:
