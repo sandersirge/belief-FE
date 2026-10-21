@@ -476,6 +476,13 @@ Secrets never live in the repository or in job output:
   the file and rule but not the secret.
   `secret_detection` additionally feeds GitLab's security report but never fails a pipeline on its
   own.
+- **In the job logs.** `log-scan` (own `log-check` stage, after `e2e` and before `deploy`) runs
+  `scripts/scan-job-logs.sh`: it downloads the log of every finished job in the pipeline through the
+  GitLab API and runs gitleaks over them, so a secret printed in any log fails the pipeline and
+  blocks the deploy. `log-scan-final` repeats this in `.post` on `main` to cover the `deploy` and
+  `smoke-tests` logs. Logs are read as GitLab displays them, so a masked variable shows as
+  `[MASKED]` and does not trigger it; only a value printed unmasked does. It needs `LOG_SCAN_TOKEN`
+  (see the variables table below).
 
 A false positive (for example a deliberately fake password in a test) is allowed with an inline
 `gitleaks:allow` comment on that line, which both the pre-commit hook and `secrets-scan` respect.
@@ -498,12 +505,13 @@ permissions and activation-helper provisioning. FE never copies or changes uploa
 
 Set these GitLab **Settings → CI/CD → Variables** for the FE project:
 
-| Variable              | Type / protection                      | Purpose                                                                  |
-| --------------------- | -------------------------------------- | ------------------------------------------------------------------------ |
-| `SSH_PRIVATE_KEY_B64` | Variable; protected, masked and hidden | Existing GitLab-to-VM private key, base64-encoded on one line            |
-| `SSH_KNOWN_HOSTS`     | File; protected                        | VM host-key entries verified against a trusted fingerprint               |
-| `SSH_DEPLOY_USER`     | Variable; protected                    | Set to `centos`, the provisioned VM account authorized by the public key |
-| `FE_DEPLOY_ENABLED`   | Variable; protected                    | Set to `true` only after access and directory permissions are confirmed  |
+| Variable              | Type / protection                              | Purpose                                                                                                                               |
+| --------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `SSH_PRIVATE_KEY_B64` | Variable; protected, masked and hidden         | Existing GitLab-to-VM private key, base64-encoded on one line                                                                         |
+| `SSH_KNOWN_HOSTS`     | File; protected                                | VM host-key entries verified against a trusted fingerprint                                                                            |
+| `SSH_DEPLOY_USER`     | Variable; protected                            | Set to `centos`, the provisioned VM account authorized by the public key                                                              |
+| `FE_DEPLOY_ENABLED`   | Variable; protected                            | Set to `true` only after access and directory permissions are confirmed                                                               |
+| `LOG_SCAN_TOKEN`      | Variable; masked and hidden, **not** protected | Project access token (Reporter, `read_api`) used by `log-scan` to read job logs; unprotected so feature-branch pipelines can scan too |
 
 Do not put secrets in the repository or enable `CI_DEBUG_TRACE` for deployment. The script decodes
 the key into a temporary restricted file, verifies the host with `StrictHostKeyChecking=yes`,
