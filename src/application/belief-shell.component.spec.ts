@@ -1,3 +1,6 @@
+// AI assistance: developed by Ralf Andreas Vendel with GitHub Copilot (auto mode, GPT-6)
+// assisting, then reviewed and tested by the team. See README.md#ai-usage.
+//
 import { TestBed } from '@angular/core/testing';
 import { BeliefShell } from './belief-shell.component';
 import { provideHttpClient } from '@angular/common/http';

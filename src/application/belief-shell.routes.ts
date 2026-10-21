@@ -1,3 +1,7 @@
+// AI assistance: first version generated with Claude (Anthropic); Georg Lumila added the
+// wildcard redirect route with GitHub Copilot (auto mode, GPT-6) assisting (Oct 2026). Reviewed,
+// run and tested by the team; see README.md#ai-usage.
+//
 import { Routes } from '@angular/router';
 
 /**

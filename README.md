@@ -93,40 +93,46 @@ and [branching policy](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-
 
 ## AI Usage
 
-AI (Claude) was used throughout this repository. Its use was as follows:
+AI was used throughout this repository, by every team member, always with a person reviewing,
+running and testing the result before it was committed.
 
-**Written primarily by AI (then reviewed, run, and verified by the developer):**
+**Tools**
 
-- The initial Angular scaffold and the `package.json` / `package-lock.json` dependency pins.
-- The posts feature — `src/application/context/posts/` (`domain/post.model.ts`,
-  `state/feed-coordinator.service.ts`, `state/feed-store.service.ts`, `data-access/posts-data-access.service.ts`, `ui/post-list.component.ts`,
-  `ui/post-item.component.ts`, `ui/post-form.component.ts`) — and its unit tests, including the later title/image
-  extension (`FormData` submission, `title`/`imageUrl` fields, and image rendering in `post-item`).
-- The navy/cyan visual redesign and error-handling UX (the design-token palette in
-  `src/belief-app.scss`, the shared `src/application/shared/ui/error-toast/` component, and the
-  per-field validation styling in `post-form.component.ts`/`post-form.component.html`/
-  `post-form.component.scss`), driven by explicit visual and
-  behavioral direction from the developer (a reference screenshot and written specification of the
-  desired colors, hover states, and validation messaging).
-- The application shell and composition root: `belief-shell.component.ts`, `belief-shell.component.html`,
-  `belief-shell.config.ts`, `belief-shell.routes.ts`.
-- The Playwright end-to-end and `@smoke` suites (`e2e/`) and their configuration.
-- Tooling configuration: `eslint.config.mjs`, `.prettierrc`, coverage thresholds in `angular.json`,
-  `tsconfig.e2e.json`, `tsconfig.doc.json`, `.husky/pre-commit`, lint-staged config, and
-  `.gitlab-ci.yml`.
-- This documentation set (`README.md`, [design.md](docs/design.md), [dev.md](docs/dev.md)) and the
-  TSDoc comments in the source files.
+| Who                 | Tool                                                                |
+| ------------------- | ------------------------------------------------------------------- |
+| Sander Sirge        | Claude (Anthropic); from October 2026 Claude Code (Claude Opus 5.5) |
+| Ralf Andreas Vendel | GitHub Copilot in auto mode (GPT-6)                                 |
+| Georg Lumila        | GitHub Copilot in auto mode (GPT-6)                                 |
+| Renovate bot        | No AI: automated dependency-update merge requests                   |
 
-**Where AI assisted rather than authored:**
+**Per area.** "Generated" means the AI wrote the first version from the developer's specification;
+"assisted" means the developer wrote the change with AI suggestions and help.
 
-- Architecture decisions (single-page application vs micro-frontends, signal state vs a store
-  library, Vitest as the unit test runner) — AI presented trade-offs; the developer chose.
-- Debugging dependency-resolution, coverage-threshold, and CI pipeline failures.
-- Reviewing the docs for gaps and inconsistencies against project requirements.
+| Area                               | Main files                                                                                                | People (from Git history) | AI use                                                                                                                                                                             |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scaffold, dependencies, tooling    | `package.json`, `angular.json`, `tsconfig*.json`, `eslint.config.mjs`, `.prettierrc`, `.husky/pre-commit` | Sander, Georg             | Generated with Claude; gitleaks hook written with Claude Code; Georg's changes assisted by Copilot                                                                                 |
+| CI/CD pipeline and static deploy   | `.gitlab-ci.yml`, `scripts/deploy-static.sh`                                                              | Sander, Ralf, Georg       | Generated with Claude; teammates' changes assisted by Copilot; `secrets-scan` written with Claude Code                                                                             |
+| Application shell and routing      | `belief-shell.*`, `belief-app.ts`, `environments/`                                                        | Sander, Ralf, Georg       | Generated with Claude; Ralf's shell changes and Georg's wildcard redirect route assisted by Copilot                                                                                |
+| Posts feed, form and voting        | `context/posts/` (`domain/`, `data-access/`, `state/`, `ui/`)                                             | Georg, Sander, Ralf       | Georg's first post form and like/dislike work and Ralf's title/image and authenticated feed rewrite assisted by Copilot; Sander's restructure and validation generated with Claude |
+| Visual redesign and error toast    | `src/belief-app.scss`, `shared/ui/error-toast/`, post-form styles                                         | Sander                    | Generated with Claude from Sander's reference screenshot and written specification                                                                                                 |
+| Accounts, sign-in, password change | `context/auth/`                                                                                           | Ralf                      | Assisted by Copilot                                                                                                                                                                |
+| Live updates (WebSocket)           | `context/posts/realtime/`                                                                                 | Ralf                      | Assisted by Copilot                                                                                                                                                                |
+| Navbar and notifications           | `shared/ui/navbar/`, `shared/ui/notifications/`                                                           | Ralf                      | Assisted by Copilot                                                                                                                                                                |
+| Private posts                      | `post-item.component.*`, `posts-data-access.service.ts`                                                   | Georg, Sander             | Georg's privacy toggle assisted by Copilot; Sander's segmented Public/Private control generated with Claude                                                                        |
+| XSS tests and CSP build            | `auth-panel.component.spec.ts`, `post-item.component.spec.ts`, `angular.json` (`inlineCritical`)          | Ralf, Georg               | Assisted by Copilot                                                                                                                                                                |
+| End-to-end and smoke suites        | `e2e/`, `playwright.config.ts`                                                                            | Sander, Ralf, Georg       | Generated with Claude; teammates' additions assisted by Copilot                                                                                                                    |
+| Documentation and TSDoc            | `README.md`, `docs/`, TSDoc comments                                                                      | Sander, Ralf, Georg       | Mostly generated with Claude/Claude Code; teammates' edits (e.g. the CSP paragraph) assisted by Copilot                                                                            |
 
-**Human responsibility:** every command in these documents was executed locally by the developer, and
-all tests, linting, type checks, and the running application were verified before anything was
-committed. AI output is not treated as project truth until reviewed.
+**In the code.** Every source file with AI involvement starts with an `AI assistance:` note (a
+header comment in TypeScript, SCSS, HTML, YAML and shell files) naming the tool and who used it, so
+the attribution stays next to the code it describes. JSON files cannot hold comments and are covered
+by the table above.
+
+**How AI output was checked.** Architecture choices (single-page application vs. micro-frontends,
+signal state vs. a store library, Vitest as the unit test runner) were made by the team after the AI
+laid out the trade-offs. Every command in these documents was run by the developer, and tests,
+linting, type checks and the running application were verified before committing; CI then repeats
+the checks on every push. AI output is not treated as project truth until a person has reviewed it.
 
 ## Branching & Merge Strategy
 
@@ -164,6 +170,8 @@ Git steps and naming conventions are the shared policy in
 
 - [x] Public feed and authenticated account/post/privacy/realtime integration implemented
 - [x] Local quality tooling, source documentation, SAST and secret detection configured
+- [x] Blocking gitleaks secret scanning in the husky hook and CI, CSP-compatible production build
+      (no inline scripts or styles in `index.html`) and unknown-URL redirect to the feed
 - [x] Static release deployment and deployed read-only smoke workflow configured
 - [x] Matching auth/realtime backend revision verified in production (feed, account, images and live updates over HTTPS on the VM)
 - [ ] Automated axe checks — not installed; see [accessibility](docs/conventions.md#accessibility)

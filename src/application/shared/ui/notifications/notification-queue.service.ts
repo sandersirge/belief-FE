@@ -1,3 +1,6 @@
+// AI assistance: developed by Ralf Andreas Vendel with GitHub Copilot (auto mode, GPT-6)
+// assisting, then reviewed and tested by the team. See README.md#ai-usage.
+//
 import { Injectable, signal } from '@angular/core';
 import type { Notification } from './notification.model';
 import type { NotificationKind } from './notification-kind.model';

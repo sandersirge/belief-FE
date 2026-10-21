@@ -37,7 +37,7 @@
 
 The bare minimum for a fresh machine; each item is installed once:
 
-- **Node.js 24 LTS**, 24.15 or newer (CI runs `node:24.15`). Angular also
+- **Node.js 24 LTS**, 24.22 or newer (CI runs `node:24.22.0`). Angular also
   accepts 22.22.3+ or 26+, but not Node 23 or 25.
 - **npm 12** (pinned via the `packageManager` field in `../package.json`).
   npm ships with Node.js; upgrade the bundled one with `npm install -g npm@12`.
@@ -418,7 +418,7 @@ dependencies, rerun `npm install`.
 
 ## GitLab CI/CD
 
-`../.gitlab-ci.yml` runs on a GitLab runner using the `node:24.15` image and `npm ci`:
+`../.gitlab-ci.yml` runs on a GitLab runner using the `node:24.22.0` image and `npm ci`:
 
 - `build` — production Angular build; publishes only `dist/FE/browser/` for one week
 - `lint` — `npm run lint`, `npm run format:check`, then `npm run docs:coverage` (the 90% TSDoc
