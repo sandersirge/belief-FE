@@ -1,3 +1,6 @@
+// AI assistance: developed by Ralf Andreas Vendel with GitHub Copilot (auto mode, GPT-6)
+// assisting, then reviewed and tested by the team. See README.md#ai-usage.
+//
 import type { PostDto } from '../data-access/post.dto';
 import type { Post } from '../domain/post.model';
 import type { PostRealtimeEvent } from '../realtime/post-realtime-event.model';

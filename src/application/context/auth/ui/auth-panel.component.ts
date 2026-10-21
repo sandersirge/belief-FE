@@ -1,3 +1,6 @@
+// AI assistance: developed by Ralf Andreas Vendel with GitHub Copilot (auto mode, GPT-6)
+// assisting, then reviewed and tested by the team. See README.md#ai-usage.
+//
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthActionsService } from '../state/auth-actions.service';

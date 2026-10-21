@@ -1,3 +1,7 @@
+// AI assistance: first version generated with Claude (Anthropic), then reviewed, run and tested
+// by the developer; later changes by the team, those by Ralf Andreas Vendel made with GitHub
+// Copilot (auto mode, GPT-6) assisting. See README.md#ai-usage.
+//
 import { DestroyRef, Injectable, Injector, effect, inject, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';

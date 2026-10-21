@@ -24,6 +24,7 @@
   - [Posts feature](#posts-feature)
   - [Application configuration](#application-configuration)
 - [Visual design](#visual-design)
+- [XSS mitigation](#xss-mitigation)
 - [Error handling and notifications](#error-handling-and-notifications)
 - [Tech stack and versions](#tech-stack-and-versions)
 - [Future extension points](#future-extension-points)
@@ -422,6 +423,23 @@ The application uses a small navy/cyan palette defined as CSS custom properties 
   author/anonymous-option row and post headings, privacy controls and status messages stay centered;
   form labels, field text and multiline post content stay left-aligned.
 
+## XSS mitigation
+
+All user text (usernames, post titles, content, author names) is rendered through Angular
+interpolation and property bindings, which escape it, and the code never uses `innerHTML`,
+`DomSanitizer.bypassSecurityTrust*` or other raw-HTML APIs. Live-update events are rendered by the
+same components, so they get the same escaping. `post-item.component.spec.ts` and
+`auth-panel.component.spec.ts` render `<script>alert(1)</script>` and `<img src=x onerror=alert(1)>`
+payloads and assert that they appear as text with no element or `on*` attribute created. Forms
+check the same limits as the backend (username pattern, title length, password policy) for early
+feedback.
+
+The production build disables critical-CSS inlining so `index.html` contains no inline script or
+style, which lets the enforced Content-Security-Policy keep `script-src 'self'`. The server-side
+layers (validation, image signature checks, `nosniff` and `sandbox` headers on images, the site-wide
+CSP) are described in the
+[backend design guide](https://gitlab.cs.ut.ee/devops/teams/belief/BE/-/blob/main/docs/design.md#xss-mitigation).
+
 ## Error handling and notifications
 
 Form/API errors (`role="alert"`) and informational notices (`role="status"`) share a single
@@ -471,6 +489,8 @@ Potential follow-up work includes:
 ## AI-assisted work
 
 AI tooling was used to generate much of this repository's code, configuration, and documentation,
-including this file. See the [AI Usage section in README.md](../README.md#ai-usage) for the full
-breakdown of what was AI-written versus AI-assisted. Human review is still required before code or
-documentation is treated as project truth.
+including this file: Claude and Claude Code by Sander Sirge, GitHub Copilot (auto mode, GPT-6) by
+Ralf Andreas Vendel and Georg Lumila. The per-area breakdown is in the
+[AI Usage section of README.md](../README.md#ai-usage), and each affected source file starts with an
+`AI assistance:` header comment. Human review is still required before code or documentation is
+treated as project truth.
