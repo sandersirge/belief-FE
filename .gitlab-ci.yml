@@ -1,7 +1,7 @@
 # AI assistance: pipeline first generated with Claude (Anthropic); Ralf Andreas Vendel's and
 # Georg Lumila's changes were made with GitHub Copilot (auto mode, GPT-6) assisting; the
-# secrets-scan job was written with Claude Code (Oct 2026). Reviewed and run by the team; see
-# README.md#ai-usage.
+# secrets-scan and log-scan jobs were written with Claude Code (Oct 2026). Reviewed and run by
+# the team; see README.md#ai-usage.
 #
 # You can override the included template(s) by including variable overrides
 # SAST customization: https://docs.gitlab.com/user/application_security/sast/#available-cicd-variables
@@ -17,6 +17,7 @@ stages:
   - type-check
   - test
   - e2e
+  - log-check
   - deploy
   - smoke
 
@@ -99,6 +100,32 @@ e2e-tests:
     paths:
       - playwright-report/
       - test-results/
+
+# Fails the pipeline when a secret appears in a job log (see
+# scripts/scan-job-logs.sh). Masked variables show as [MASKED] in logs and do
+# not trigger it; only a value printed unmasked does.
+.log-scan:
+  image:
+    name: zricethezav/gitleaks:v8.30.1
+    entrypoint: ['']
+  before_script: []
+  dependencies: []
+  script:
+    - sh scripts/scan-job-logs.sh
+  allow_failure: false
+
+# Scans every job that ran before deploy, so a leak blocks the deploy.
+log-scan:
+  extends: .log-scan
+  stage: log-check
+
+# Scans the deploy and smoke logs too, after everything else has run.
+log-scan-final:
+  extends: .log-scan
+  stage: .post
+  rules:
+    - if: '($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web") && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $FE_DEPLOY_ENABLED == "true"'
+      when: always
 
 deploy:
   stage: deploy
