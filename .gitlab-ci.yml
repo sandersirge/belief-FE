@@ -22,7 +22,7 @@ stages:
   - smoke
 
 default:
-  image: node:24.22.0
+  image: node:24.22.1
   before_script:
     - npm ci
 
