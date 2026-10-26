@@ -1,0 +1,71 @@
+// AI assistance: written by Sander Sirge with Claude (Anthropic), then reviewed and tested by the
+// developer. See README.md#ai-usage.
+//
+:host {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.progress {
+  height: 0.35rem;
+  overflow: hidden;
+  background: var(--color-border);
+  border-radius: 999px;
+}
+
+.fill {
+  height: 100%;
+  background: var(--color-error);
+  border-radius: inherit;
+  transition:
+    width 0.3s var(--ease),
+    background-color 0.3s var(--ease);
+
+  .partial & {
+    background: var(--color-warning);
+  }
+  .complete & {
+    background: var(--color-accent);
+    box-shadow: 0 0 0.5rem var(--color-accent-glow);
+  }
+}
+
+ul {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: color var(--duration) var(--ease);
+
+  &.met {
+    color: var(--color-text);
+  }
+}
+
+.mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1rem;
+  font-weight: 700;
+
+  .met & {
+    color: var(--color-accent);
+    animation: mark-in 0.25s var(--ease);
+  }
+}
+
+@keyframes mark-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}

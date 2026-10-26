@@ -55,7 +55,7 @@ describe('AuthPanel', () => {
     fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain(
-      'Password does not meet the requirements below.',
+      'Password does not meet the requirements above.',
     );
     httpMock.expectNone(`${authUrl}/register`);
 
@@ -77,6 +77,13 @@ describe('AuthPanel', () => {
     changeButton?.click();
     fixture.detectChanges();
     expect(root.textContent).not.toContain('Log out');
+    const actions = Array.from(root.querySelectorAll('.form-actions button'));
+    expect(actions.map((button) => button.textContent?.trim())).toEqual([
+      'Cancel password change',
+      'Change password',
+    ]);
+    expect(actions[0].classList).toContain('danger');
+    expect(root.querySelector('label[for="new-password"]')?.classList).toContain('required');
     fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('New password is required.');
@@ -101,9 +108,10 @@ describe('AuthPanel', () => {
     fixture.detectChanges();
     expect(TestBed.inject(AuthActionsService).message()).toBe('Your password has been changed.');
 
-    changeButton?.click();
+    root.querySelector<HTMLButtonElement>('.form-actions button.danger')?.click();
     fixture.detectChanges();
     expect(root.textContent).toContain('Log out');
+    expect(root.querySelector('.account-row button.danger')?.textContent).toContain('Log out');
     const logoutButton = root.querySelector<HTMLButtonElement>('.account-row button:last-of-type');
     logoutButton?.click();
     httpMock.expectOne(`${authUrl}/logout`).flush(null, { status: 204, statusText: 'No Content' });

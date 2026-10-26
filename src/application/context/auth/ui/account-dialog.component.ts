@@ -1,5 +1,6 @@
 // AI assistance: developed by Ralf Andreas Vendel with GitHub Copilot (auto mode, GPT-6)
-// assisting, then reviewed and tested by the team. See README.md#ai-usage.
+// assisting; Sander Sirge's error-handling, styling and animation changes made with Claude
+// (Anthropic). Reviewed and tested by the team. See README.md#ai-usage.
 //
 import {
   Component,
@@ -13,11 +14,15 @@ import {
 import { AuthPanel } from './auth-panel.component';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthActionsService } from '../state/auth-actions.service';
+import { NotificationViewport } from '../../../shared/ui/notifications/notification-viewport.component';
+
+/** Longest the exit animation may hold the modal open before it closes anyway. */
+const CLOSE_FALLBACK_MS = 300;
 
 /** Native true modal anchored beneath the navbar account button, with browser focus containment. */
 @Component({
   selector: 'app-account-dialog',
-  imports: [AuthPanel],
+  imports: [AuthPanel, NotificationViewport],
   template: `
     <dialog
       #dialog
@@ -27,17 +32,25 @@ import { AuthActionsService } from '../state/auth-actions.service';
       (keydown.escape)="close()"
       (keydown)="containFocus($event)"
       (close)="onClose()"
-      (cancel)="close()"
+      (cancel)="$event.preventDefault(); close()"
       (click)="outside($event)"
     >
       <header>
         <h2 id="account-heading">Account</h2>
-        <button type="button" autofocus aria-label="Close account dialog" (click)="close()">
+        <button
+          type="button"
+          class="danger"
+          autofocus
+          aria-label="Close account dialog"
+          (click)="close()"
+        >
           ✕
         </button>
       </header>
       <p id="account-description">Manage your sign-in, registration and password.</p>
       @if (opened()) {
+        <!-- Inline in the dialog's top layer: errors show at the modal's depth, never over the form. -->
+        <app-notification-viewport class="inline" />
         <app-auth-panel />
       }
     </dialog>
@@ -48,20 +61,22 @@ export class AccountDialog {
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private trigger: HTMLElement | null = null;
+  /** Whether the exit animation is running, so repeated dismissals close only once. */
+  private closing = false;
   /** Drives form mounting so sensitive credentials are discarded when dismissed. */
   readonly opened = signal(false);
   /** Communicates top-layer ownership to the shell notification viewport. */
   readonly openedChange = output<boolean>();
 
-  /** Closing/removing the shell cannot leave a modal or its focus ownership alive. */
+  /** Only successful account actions close the modal; failures stay open so the user can retry. */
   constructor() {
     inject(AuthActionsService)
       .actionCompleted.pipe(takeUntilDestroyed())
-      .subscribe(() => {
-        if (this.opened()) this.close();
+      .subscribe((result) => {
+        if (result.kind === 'info' && this.opened()) this.close();
       });
     inject(DestroyRef).onDestroy(() => {
-      if (this.opened()) this.close();
+      if (this.opened()) this.finishClose();
     });
   }
 
@@ -76,9 +91,36 @@ export class AccountDialog {
     this.dialog().nativeElement.showModal();
   }
 
-  /** Dismiss the modal; native dialog owns Escape and focus trapping. */
+  /** Dismiss the modal after its exit animation; native dialog owns focus trapping. */
   close(): void {
-    this.dialog().nativeElement.close();
+    const dialog = this.dialog().nativeElement;
+    if (!this.opened()) {
+      dialog.close();
+      return;
+    }
+    if (this.closing) return;
+    this.closing = true;
+    dialog.classList.add('closing');
+    // Environments without the Web Animations API (or with no exit animation) close at once.
+    const animations = typeof dialog.getAnimations === 'function' ? dialog.getAnimations() : [];
+    if (animations.length === 0) {
+      this.finishClose();
+      return;
+    }
+    // Whichever comes first: the animation ends, or the fallback fires (paused/hidden tabs).
+    const finish = () => {
+      if (this.closing) this.finishClose();
+    };
+    void Promise.all(animations.map((animation) => animation.finished)).then(finish, finish);
+    setTimeout(finish, CLOSE_FALLBACK_MS);
+  }
+
+  /** Close the native dialog immediately and reset the modal state. */
+  private finishClose(): void {
+    const dialog = this.dialog().nativeElement;
+    this.closing = false;
+    dialog.classList.remove('closing');
+    dialog.close();
     this.onClose();
   }
 
