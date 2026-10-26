@@ -53,8 +53,8 @@ input:not([type='checkbox']) {
   border: 1px solid var(--color-border);
   border-radius: 0.375rem;
   transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+    border-color var(--duration) var(--ease),
+    box-shadow var(--duration) var(--ease);
 
   &:hover,
   &:focus-visible {
@@ -85,7 +85,7 @@ input[type='file'] {
     border: none;
     border-radius: 0.375rem;
     cursor: pointer;
-    transition: box-shadow 0.2s ease;
+    transition: box-shadow var(--duration) var(--ease);
 
     &:hover {
       box-shadow: 0 0 0.6rem var(--color-accent-glow);
@@ -109,7 +109,7 @@ button[type='submit'] {
   border: none;
   border-radius: 0.5rem;
   cursor: pointer;
-  transition: box-shadow 0.2s ease;
+  transition: box-shadow var(--duration) var(--ease);
 
   &:hover,
   &:focus-visible {

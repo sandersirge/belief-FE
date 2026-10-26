@@ -1,4 +1,4 @@
-<!-- AI assistance: developed by Ralf Andreas Vendel with GitHub Copilot (auto mode, GPT-6) assisting, then reviewed and tested by the team. See README.md#ai-usage. -->
+<!-- AI assistance: developed by Ralf Andreas Vendel with GitHub Copilot (auto mode, GPT-6) assisting; Sander Sirge's layout, required markers and requirement checklists made with Claude (Anthropic). Reviewed and tested by the team. See README.md#ai-usage. -->
 <section class="auth-panel" aria-label="Account">
   @if (!auth.ready()) {
     <p role="status">Checking your session…</p>
@@ -7,16 +7,19 @@
       <span
         >Signed in as <strong>{{ user.username }}</strong></span
       >
-      <button type="button" (click)="setMode(mode() === 'password' ? 'login' : 'password')">
-        {{ mode() === 'password' ? 'Cancel password change' : 'Change password' }}
-      </button>
       @if (mode() !== 'password') {
-        <button type="button" [disabled]="auth.loading()" (click)="auth.logout()">Log out</button>
+        <button type="button" (click)="setMode('password')">Change password</button>
+        <button type="button" class="danger" [disabled]="auth.loading()" (click)="auth.logout()">
+          Log out
+        </button>
       }
     </div>
     @if (mode() === 'password') {
       <form [formGroup]="credentials" (ngSubmit)="submit()">
-        <label for="current-password">Current password</label>
+        <p class="required-note">
+          Fields marked <span class="required-mark" aria-hidden="true">*</span> are required.
+        </p>
+        <label for="current-password" class="required">Current password</label>
         <input
           id="current-password"
           type="password"
@@ -30,7 +33,10 @@
         ) {
           <p class="field-error">Current password is required.</p>
         }
-        <label for="new-password">New password</label>
+        <label for="new-password" class="required">New password</label>
+        <p id="new-password-policy" class="field-hint">
+          Use 8–128 characters including lowercase, uppercase, a number, and a symbol.
+        </p>
         <input
           id="new-password"
           type="password"
@@ -50,15 +56,17 @@
           credentials.controls.newPassword.invalid &&
           !credentials.controls.newPassword.hasError('required')
         ) {
-          <p class="field-error">New password does not meet the requirements below.</p>
+          <p class="field-error">New password does not meet the requirements above.</p>
         }
-        <p id="new-password-policy">
-          Use 8–128 characters including lowercase, uppercase, a number, and a symbol.
-        </p>
         @if (passwordMismatch()) {
           <p class="field-error">The new password must differ from the current password.</p>
         }
-        <button type="submit" [disabled]="auth.loading()">Change password</button>
+        <div class="form-actions">
+          <button type="button" class="danger" (click)="setMode('login')">
+            Cancel password change
+          </button>
+          <button type="submit" [disabled]="auth.loading()">Change password</button>
+        </div>
       </form>
     }
   } @else {
@@ -75,7 +83,10 @@
       </button>
     </div>
     <form [formGroup]="credentials" (ngSubmit)="submit()">
-      <label for="auth-username">Username</label>
+      <p class="required-note">
+        Fields marked <span class="required-mark" aria-hidden="true">*</span> are required.
+      </p>
+      <label for="auth-username" class="required">Username</label>
       <input
         id="auth-username"
         type="text"
@@ -84,20 +95,27 @@
         [attr.aria-describedby]="mode() === 'register' ? 'username-policy' : null"
         required
       />
+      @if (mode() === 'register') {
+        <app-requirement-checklist
+          listId="username-policy"
+          label="Username"
+          [requirements]="usernameRequirements"
+          [value]="usernameValue()"
+        />
+      }
       @if (
         credentials.controls.username.touched && credentials.controls.username.hasError('required')
       ) {
         <p class="field-error">Username is required.</p>
       }
-      @if (mode() === 'register') {
-        <p id="username-policy">Use 3–32 ASCII letters, numbers, or underscores.</p>
-        @if (
-          credentials.controls.username.touched && credentials.controls.username.hasError('pattern')
-        ) {
-          <p class="field-error">Username does not meet the requirements above.</p>
-        }
+      @if (
+        mode() === 'register' &&
+        credentials.controls.username.touched &&
+        credentials.controls.username.hasError('pattern')
+      ) {
+        <p class="field-error">Username does not meet the requirements above.</p>
       }
-      <label for="auth-password">Password</label>
+      <label for="auth-password" class="required">Password</label>
       <input
         id="auth-password"
         type="password"
@@ -107,6 +125,14 @@
         formControlName="password"
         required
       />
+      @if (mode() === 'register') {
+        <app-requirement-checklist
+          listId="password-policy"
+          label="Password"
+          [requirements]="passwordRequirements"
+          [value]="passwordValue()"
+        />
+      }
       @if (
         credentials.controls.password.touched && credentials.controls.password.hasError('required')
       ) {
@@ -118,12 +144,7 @@
         credentials.controls.password.invalid &&
         !credentials.controls.password.hasError('required')
       ) {
-        <p class="field-error">Password does not meet the requirements below.</p>
-      }
-      @if (mode() === 'register') {
-        <p id="password-policy">
-          Use 8–128 characters including lowercase, uppercase, a number, and a symbol.
-        </p>
+        <p class="field-error">Password does not meet the requirements above.</p>
       }
       <button type="submit" [disabled]="auth.loading()">
         @if (auth.loading()) {

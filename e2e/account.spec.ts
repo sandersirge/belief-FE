@@ -1,6 +1,7 @@
 // AI assistance: first version generated with Claude (Anthropic), then reviewed, run and tested
 // by the developer; later changes by the team, those by Ralf Andreas Vendel made with GitHub
-// Copilot (auto mode, GPT-6) assisting. See README.md#ai-usage.
+// Copilot (auto mode, GPT-6) assisting and Sander Sirge's modal/checklist changes made with
+// Claude (Anthropic). See README.md#ai-usage.
 //
 import { expect, type Page, type WebSocketRoute, test } from '@playwright/test';
 
@@ -150,7 +151,7 @@ test.describe('account modal and shared notifications', () => {
     await expect(account).toBeFocused();
   });
 
-  test('keeps notifications in the shell queue and defers their viewport while the account dialog is open', async ({
+  test('keeps notifications in the shell queue and shows them inside the open account dialog', async ({
     page,
   }) => {
     const logs: string[] = [];
@@ -168,7 +169,8 @@ test.describe('account modal and shared notifications', () => {
     await page.getByRole('button', { name: 'Open Account' }).click();
     const dialog = page.getByRole('dialog', { name: 'Account' });
     await expect(dialog).toBeVisible();
-    await expect(page.locator('app-notification-viewport')).toHaveCount(0);
+    await expect(page.locator('app-notification-viewport')).toHaveCount(1);
+    await expect(dialog.locator('app-notification-viewport')).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Log out', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Change password', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Log out', exact: true })).toHaveCount(0);
@@ -177,13 +179,14 @@ test.describe('account modal and shared notifications', () => {
     await page
       .getByRole('button', { name: 'Post', exact: true })
       .evaluate((node) => (node as HTMLButtonElement).click());
-    await expect(page.locator('app-notification-viewport')).toHaveCount(0);
+    await expect(dialog.getByRole('alert')).toHaveCount(2);
     await page.getByRole('button', { name: 'Close account dialog' }).click();
     await expect(page.locator('app-notification-viewport')).toHaveCount(1);
+    await expect(dialog).not.toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(2);
     await expect(page.locator('.notification-icon')).toHaveCount(2);
     await page.getByRole('button', { name: 'Open Account' }).click();
-    await expect(page.locator('app-notification-viewport')).toHaveCount(0);
+    await expect(dialog.locator('app-notification-viewport')).toHaveCount(1);
     await page.getByRole('button', { name: 'Close account dialog' }).click();
     await page.getByRole('alert').first().getByRole('button').click();
     await page.getByRole('alert').first().getByRole('button').click();
@@ -210,7 +213,7 @@ test.describe('account modal and shared notifications', () => {
     await page.getByLabel('New password', { exact: true }).fill('alllowercase');
     await page.locator('form').getByRole('button', { name: 'Change password' }).click();
     await expect(
-      page.getByText('New password does not meet the requirements below.'),
+      page.getByText('New password does not meet the requirements above.'),
     ).toBeVisible();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.getByLabel('New password', { exact: true }).fill('Stronger2!');
@@ -233,13 +236,16 @@ test.describe('account modal and shared notifications', () => {
     await mockVisitor(page, 503);
     await page.goto('/');
     await page.getByRole('button', { name: 'Open Account' }).click();
-    await expect(page.locator('app-notification-viewport')).toHaveCount(0);
+    await expect(page.locator('app-notification-viewport')).toHaveCount(1);
+    await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
+      'Could not verify your session',
+    );
     await page.getByRole('button', { name: 'Close account dialog' }).click();
     await expect(page.getByRole('alert')).toContainText('Could not verify your session');
     await expect(page.getByText(notice, { exact: true })).toHaveCount(0);
   });
 
-  test('closes after failed login and registration server responses but leaves local validation open', async ({
+  test('stays open with the error inside the dialog after failed login and registration responses', async ({
     page,
   }) => {
     const headers = {
@@ -268,21 +274,30 @@ test.describe('account modal and shared notifications', () => {
     await page.getByLabel('Username', { exact: true }).fill('ada');
     await page.getByLabel('Password', { exact: true }).fill('Strong1!');
     await page.locator('form').getByRole('button', { name: 'Log in', exact: true }).click();
-    await expect(page.getByRole('dialog')).not.toBeVisible();
-    await expect(page.getByRole('alert')).toContainText('Username or password is incorrect.');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
+      'Username or password is incorrect.',
+    );
     await expect(page.locator('.account-button .signed-in-tick')).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Open Account' }).click();
     await page.getByRole('button', { name: 'Register', exact: true }).click();
     await page.getByLabel('Username', { exact: true }).fill('ada');
+    const passwordProgress = page.getByRole('progressbar', { name: 'Password requirements met' });
+    await expect(passwordProgress).toHaveAttribute('aria-valuenow', '0');
+    await page.getByLabel('Password', { exact: true }).pressSequentially('aB3!');
+    await expect(passwordProgress).toHaveAttribute('aria-valuenow', '4');
+    await expect(page.locator('#password-policy li.met')).toHaveCount(4);
+    await expect(
+      page.getByRole('progressbar', { name: 'Username requirements met' }),
+    ).toHaveAttribute('aria-valuenow', '2');
     await page.getByLabel('Password', { exact: true }).fill('alllowercase');
     await page.locator('form').getByRole('button', { name: 'Create account', exact: true }).click();
-    await expect(page.getByText('Password does not meet the requirements below.')).toBeVisible();
+    await expect(page.getByText('Password does not meet the requirements above.')).toBeVisible();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.getByLabel('Password', { exact: true }).fill('Strong1!');
     await page.locator('form').getByRole('button', { name: 'Create account', exact: true }).click();
-    await expect(page.getByRole('dialog')).not.toBeVisible();
-    await expect(page.getByRole('alert').last()).toContainText('already taken');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('alert').last()).toContainText('already taken');
     await expect(page.locator('.account-button .signed-in-tick')).toHaveCount(0);
   });
 
@@ -316,10 +331,9 @@ test.describe('account modal and shared notifications', () => {
     });
     await page.getByRole('button', { name: 'Open Account' }).click();
     await page.getByRole('button', { name: 'Log out', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText('Could not log out');
-    await expect(page.getByRole('dialog')).not.toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Could not log out');
+    await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.locator('.account-button .signed-in-tick')).toBeVisible();
-    await page.getByRole('button', { name: 'Open Account' }).click();
     await expect(page.getByText('Signed in as ada')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Log out', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close account dialog' }).click();
@@ -340,8 +354,13 @@ test.describe('account modal and shared notifications', () => {
     await page.getByLabel('Current password', { exact: true }).fill('Strong1!');
     await page.getByLabel('New password', { exact: true }).fill('Stronger2!');
     await page.locator('form').getByRole('button', { name: 'Change password' }).click();
-    await expect(page.getByRole('alert').last()).toContainText('Your session has expired');
-    await expect(page.getByRole('dialog')).not.toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('alert').last()).toContainText(
+      'Your session has expired',
+    );
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(
+      page.locator('form').getByRole('button', { name: 'Log in', exact: true }),
+    ).toBeVisible();
     await expect(page.locator('.account-button .signed-in-tick')).toHaveCount(0);
     await expect(page.getByText(notice, { exact: true })).toBeVisible();
   });
@@ -355,11 +374,12 @@ test.describe('account modal and shared notifications', () => {
     await signIn(page);
     await page.getByRole('button', { name: 'Dismiss notification: You are logged in.' }).click();
     await page.getByRole('button', { name: 'Open Account' }).click();
-    await expect(page.locator('app-notification-viewport')).toHaveCount(0);
+    await expect(page.getByRole('dialog').locator('app-notification-viewport')).toHaveCount(1);
     await page
       .getByRole('button', { name: 'Post', exact: true })
       .evaluate((node) => (node as HTMLButtonElement).click());
     await page.getByRole('button', { name: 'Close account dialog' }).click();
+    await expect(page.getByRole('dialog')).not.toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(2);
     // Exercise the real layout with a long translated/unbroken message independently of API mappings.
     await page
@@ -369,6 +389,12 @@ test.describe('account modal and shared notifications', () => {
       .evaluate((node) => {
         node.textContent = 'LongMessage'.repeat(60);
       });
+    // Measure settled layout, not the enter animation.
+    await page
+      .locator('.notification')
+      .evaluateAll((nodes) =>
+        Promise.all(nodes.flatMap((node) => node.getAnimations().map((a) => a.finished))),
+      );
     const cards = await page.locator('.notification').evaluateAll((nodes) =>
       nodes.map((node) => {
         const bounds = node.getBoundingClientRect();
@@ -410,9 +436,11 @@ test.describe('account modal and shared notifications', () => {
     const dismiss = page.getByRole('alert').last().getByRole('button');
     const before = await dismiss.evaluate((node) => getComputedStyle(node).backgroundColor);
     await dismiss.hover();
-    const after = await dismiss.evaluate((node) => getComputedStyle(node).backgroundColor);
     expect(before).toBe('rgba(0, 0, 0, 0)');
-    expect(after).toBe('rgb(72, 37, 45)');
+    // Hover colours ease in, so wait for the transition to settle.
+    await expect
+      .poll(() => dismiss.evaluate((node) => getComputedStyle(node).backgroundColor))
+      .toBe('rgb(72, 37, 45)');
     await page.keyboard.press('Tab');
     await dismiss.focus();
     await expect(dismiss).toBeFocused();
@@ -456,7 +484,8 @@ test.describe('account modal and shared notifications', () => {
     expect(modal!.x).toBeGreaterThanOrEqual(0);
     expect(modal!.x + modal!.width).toBeLessThanOrEqual(320);
     expect(modal!.y + modal!.height).toBeLessThanOrEqual(568);
-    await expect(page.locator('app-notification-viewport')).toHaveCount(0);
+    await expect(page.locator('app-notification-viewport')).toHaveCount(1);
+    await expect(page.getByRole('dialog').locator('app-notification-viewport')).toHaveCount(1);
     await page.screenshot({
       path: 'test-results\\narrow-account-notifications.png',
       fullPage: true,

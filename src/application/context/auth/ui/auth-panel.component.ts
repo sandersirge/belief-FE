@@ -1,17 +1,26 @@
 // AI assistance: developed by Ralf Andreas Vendel with GitHub Copilot (auto mode, GPT-6)
-// assisting, then reviewed and tested by the team. See README.md#ai-usage.
+// assisting; Sander Sirge's requirement checklists made with Claude (Anthropic). Reviewed and
+// tested by the team. See README.md#ai-usage.
 //
 import { Component, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthActionsService } from '../state/auth-actions.service';
 import type { AuthMode } from './auth-mode.model';
 import { passwordPolicy } from '../domain/password-policy.validator';
+import {
+  PASSWORD_REQUIREMENTS,
+  USERNAME_REQUIREMENTS,
+  requirementsValidator,
+} from '../domain/credential-requirements';
+import { RequirementChecklist } from './requirement-checklist.component';
 const newPasswordValidators = [Validators.required, passwordPolicy];
+const usernamePolicy = requirementsValidator(USERNAME_REQUIREMENTS, 'pattern');
 
 /** Accessible login, registration, password-change, and logout controls. */
 @Component({
   selector: 'app-auth-panel',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RequirementChecklist],
   styleUrl: './auth-panel.component.scss',
   templateUrl: './auth-panel.component.html',
 })
@@ -33,6 +42,19 @@ export class AuthPanel {
     newPassword: ['', newPasswordValidators],
   });
 
+  /** Registration username rules shown in the live checklist. */
+  protected readonly usernameRequirements = USERNAME_REQUIREMENTS;
+  /** Registration password rules shown in the live checklist. */
+  protected readonly passwordRequirements = PASSWORD_REQUIREMENTS;
+  /** Live username value driving its checklist. */
+  protected readonly usernameValue = toSignal(this.credentials.controls.username.valueChanges, {
+    initialValue: '',
+  });
+  /** Live password value driving its checklist. */
+  protected readonly passwordValue = toSignal(this.credentials.controls.password.valueChanges, {
+    initialValue: '',
+  });
+
   /**
    * Select a form mode and clear input and feedback from the previous mode.
    *
@@ -43,9 +65,7 @@ export class AuthPanel {
     this.passwordMismatch.set(false);
     this.credentials.reset();
     this.credentials.controls.username.setValidators(
-      mode === 'register'
-        ? [Validators.required, Validators.pattern(/^[A-Za-z0-9_]{3,32}$/)]
-        : [Validators.required],
+      mode === 'register' ? [Validators.required, usernamePolicy] : [Validators.required],
     );
     this.credentials.controls.password.setValidators(
       mode === 'register' ? newPasswordValidators : [Validators.required],

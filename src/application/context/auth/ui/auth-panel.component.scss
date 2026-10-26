@@ -1,5 +1,6 @@
 // AI assistance: developed by Ralf Andreas Vendel with GitHub Copilot (auto mode, GPT-6)
-// assisting, then reviewed and tested by the team. See README.md#ai-usage.
+// assisting; Sander Sirge's required markers, hints, field states and danger buttons made with
+// Claude (Anthropic). Reviewed and tested by the team. See README.md#ai-usage.
 //
 .auth-panel {
   display: grid;
@@ -39,6 +40,43 @@ input {
   background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: 0.375rem;
+
+  &:hover {
+    border-color: var(--color-accent);
+  }
+  &:focus-visible {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0.5rem var(--color-accent-glow);
+    outline: none;
+  }
+}
+
+// Decorative marker with empty alt text, so labels keep their plain accessible names.
+label.required::after {
+  content: '*' / '';
+  margin-left: 0.15rem;
+  color: var(--color-error);
+}
+
+.required-mark {
+  color: var(--color-error);
+}
+
+.required-note,
+.field-hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+
+  button {
+    flex: 1 1 10rem;
+  }
 }
 
 button {
@@ -64,6 +102,14 @@ button {
   &:disabled {
     cursor: wait;
     opacity: 0.65;
+  }
+
+  // Hollow like the other buttons; fills red only on hover or keyboard focus.
+  &.danger:hover,
+  &.danger:focus-visible {
+    color: var(--color-danger-text);
+    background: var(--color-danger);
+    border-color: var(--color-danger);
   }
 }
 

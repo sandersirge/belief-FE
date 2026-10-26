@@ -76,11 +76,14 @@ src/
           notification.model.ts        # one named interface per file
           notification-kind.model.ts
           notification-queue.service.ts  # lifecycle ownership and unique dismissal ids
-          notification-viewport.component.ts # single natural-layout shell viewport, hidden during modal
+          notification-viewport.component.ts # shared queue view: shell corner, or inline in the open modal
           notification-viewport.component.scss
           signed-out-notice.component.ts # renderless signed-out notification publisher
           signed-out-notice.component.spec.ts
         navbar/belief-navbar.component.ts  # centered h1 and right account icon
+        splash/splash-screen.component.ts  # decorative loading screen (brand + slogan)
+        splash/splash-screen.component.scss
+        splash/splash-screen.component.spec.ts
     context/
       posts/                       # posts feature (lazily loaded at the '' route)
         domain/
@@ -115,6 +118,8 @@ src/
           realtime-connection-state.model.ts
       auth/
         domain/auth-user.model.ts
+        domain/credential-requirements.ts # username/password rules shared by validators and checklists
+        domain/credential-requirements.spec.ts
         domain/password-policy.validator.ts # backend-compatible validation helper
         domain/password-policy.validator.spec.ts
         data-access/auth-data-access.service.ts
@@ -132,6 +137,9 @@ src/
         ui/auth-panel.component.html
         ui/auth-panel.component.scss
         ui/auth-panel.component.spec.ts
+        ui/requirement-checklist.component.ts # live rule list with progress bar (registration)
+        ui/requirement-checklist.component.scss
+        ui/requirement-checklist.component.spec.ts
   environments/
     environment.ts             # production defaults (same-origin API base URL)
     environment.development.ts # dev override (http://localhost:8000), swapped in via fileReplacements
@@ -358,24 +366,41 @@ covered through `TestBed` unit tests and, end to end, by the Playwright suite.
 ```ts
 // src/application/belief-shell.component.ts
 @Component({
-  imports: [RouterOutlet, BeliefNavbar, NotificationViewport],
+  imports: [RouterOutlet, BeliefNavbar, NotificationViewport, ErrorToast, SplashScreen],
   selector: 'app-belief-shell',
   styleUrl: './belief-shell.component.scss',
   templateUrl: './belief-shell.component.html',
 })
 export class BeliefShell {
   protected readonly accountOpen = signal(false);
+  protected readonly splashVisible = computed(() => !(this.auth.ready() && this.minimumElapsed()));
 }
 ```
 
-The root composes the centered navbar, one notification viewport and `<router-outlet>`.
+The root composes the loading screen, the centered navbar, one notification viewport and
+`<router-outlet>`. `SplashScreen` (brand letters staggering in, then the slogan "Your beliefs, voted
+on.") covers the page until the session lookup has finished and at least `SPLASH_MIN_DURATION_MS`
+(1.2 s) has passed, then fades out through Angular's `animate.leave`. Meanwhile the navbar and feed
+render underneath, `inert` and `aria-busy`, and fade in as the splash leaves; the splash itself is
+`aria-hidden`.
 `BeliefNavbar` opens the anchored native account dialog under the right-hand icon.
-The modal supplies backdrop, focus trapping, Escape/outside/close dismissal and focus restoration;
+The modal supplies backdrop, focus trapping, Escape/outside/close dismissal and focus restoration.
+It fades and scales in from the account button's corner and plays the reverse before every close
+(Escape, backdrop, ✕ or a successful action) — `close()` waits for the exit animation, then calls
+the native `dialog.close()`;
 it scrolls internally and fits narrow screens. Closing unmounts credential forms but never
-clears the server session. Server authentication actions close the dialog on success or failure;
-local validation leaves it open so the user can correct the form. `AuthActionsService.actionCompleted`
+clears the server session. Only successful server authentication actions close the dialog; failed
+ones and local validation leave it open, with the error shown inside the modal, so the user can
+correct the form and retry. `AuthActionsService.actionCompleted`
 emits typed results only for current-generation account mutations, not restoration or local validation.
-The icon becomes a tick for active/restored sessions; password-change mode hides Logout until cancelled.
+The icon becomes a tick for active/restored sessions; password-change mode hides Logout and shows a
+"Cancel password change" button next to the submit button. The close (✕), Cancel and Log out
+buttons look like the other hollow modal buttons and ease into a red `--color-danger` fill on
+hover or keyboard focus. Required account fields carry a red asterisk drawn with
+CSS (`content: '*' / ''`), so labels keep their plain accessible names. Requirement hints sit above
+their field; in registration, each of Username and Password is followed by a `RequirementChecklist`
+whose progress bar and ✓ items update as the user types, built from the same
+`credential-requirements.ts` rules the validators use.
 
 ### Posts feature
 
@@ -419,6 +444,9 @@ The application uses a small navy/cyan palette defined as CSS custom properties 
 - Post cards and form fields (inputs, textarea, image picker) share the same hover/focus treatment: a
   cyan border plus a soft cyan `box-shadow` "glow" (`--color-accent` / `--color-accent-glow`),
   so interactive surfaces are consistent across the whole feature.
+- Every link, button and field eases into and out of its hover/focus state (`--duration` 0.2 s,
+  `--ease: ease-in-out`, applied globally in `belief-app.scss`); `prefers-reduced-motion: reduce`
+  turns animations and transitions off.
 - Published post author metadata and vote controls align to the right edge of the card. The composer
   author/anonymous-option row and post headings, privacy controls and status messages stay centered;
   form labels, field text and multiline post content stay left-aligned.
@@ -445,10 +473,12 @@ CSP) are described in the
 Form/API errors (`role="alert"`) and informational notices (`role="status"`) share a single
 `NotificationQueue` and `NotificationViewport`. All messages use equal responsive widths,
 `overflow-wrap: anywhere` and natural gap-based stacking, not fixed per-message offsets.
-Long stacks scroll below the navbar so Account remains reachable. The viewport is hidden while the
-account dialog is open, with queued unrelated notices shown again after it closes; it is not moved
-into the dialog. Account feedback adapters remain mounted in the shell so closing the dialog cannot
-withdraw its outcome. Messages have decorative information/error icons and centered wrapping text.
+Long stacks scroll below the navbar so Account remains reachable. While the account dialog is open,
+the shell viewport is hidden and the dialog renders the same queue inline above its forms, in the
+modal's top layer, so account errors appear at the modal's depth without covering the form. Closing
+the dialog moves the remaining messages back to the shell corner. Account feedback adapters remain
+mounted in the shell so closing the dialog cannot withdraw its outcome. Messages slide in from the
+right edge and slide back out when dismissed (`animate.enter` / `animate.leave`). Messages have decorative information/error icons and centered wrapping text.
 Unique message ids drive dismissal; component/route owners remove messages on
 unmount. Dismiss buttons brighten on hover and have visible keyboard focus. No auto-dismiss timers.
 
