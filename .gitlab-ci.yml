@@ -17,6 +17,7 @@ stages:
   - type-check
   - test
   - e2e
+  - docker
   - log-check
   - deploy
   - smoke
@@ -100,6 +101,28 @@ e2e-tests:
     paths:
       - playwright-report/
       - test-results/
+
+# Builds the container image and pushes it to this project's GitLab registry, tagged
+# with the commit's short SHA. Automatic on main; on other branches it is a manual
+# button, because a build is slow and most branches never need an image.
+# CI_REGISTRY_USER/CI_REGISTRY_PASSWORD are per-job credentials GitLab provides.
+build-image:
+  stage: docker
+  image: quay.io/buildah/stable:v1.43.5
+  dependencies: []
+  before_script: []
+  variables:
+    BUILDAH_ISOLATION: chroot
+    STORAGE_DRIVER: vfs
+  rules:
+    - if: '($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web") && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$CI_COMMIT_BRANCH'
+      when: manual
+      allow_failure: true
+  script:
+    - printf '%s' "$CI_REGISTRY_PASSWORD" | buildah login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - buildah build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
+    - buildah push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
 
 # Fails the pipeline when a secret appears in a job log (see
 # scripts/scan-job-logs.sh). Masked variables show as [MASKED] in logs and do
