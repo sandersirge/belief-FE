@@ -23,6 +23,7 @@
 - [GitLab CI/CD](#gitlab-cicd)
   - [Secrets detection](#secrets-detection)
   - [Static VM deployment](#static-vm-deployment)
+- [Containers and Kubernetes](#containers-and-kubernetes)
 - [Dependency updates](#dependency-updates)
 - [Development workflow](#development-workflow)
 - [Troubleshooting](#troubleshooting)
@@ -37,7 +38,7 @@
 
 The bare minimum for a fresh machine; each item is installed once:
 
-- **Node.js 24 LTS**, 24.22 or newer (CI runs `node:24.22.0`). Angular also
+- **Node.js 24 LTS**, 24.22 or newer (CI runs `node:24.22.1`). Angular also
   accepts 22.22.3+ or 26+, but not Node 23 or 25.
 - **npm 12** (pinned via the `packageManager` field in `../package.json`).
   npm ships with Node.js; upgrade the bundled one with `npm install -g npm@12`.
@@ -418,7 +419,7 @@ dependencies, rerun `npm install`.
 
 ## GitLab CI/CD
 
-`../.gitlab-ci.yml` runs on a GitLab runner using the `node:24.22.0` image and `npm ci`:
+`../.gitlab-ci.yml` runs on a GitLab runner using the `node:24.22.1` image and `npm ci`:
 
 - `build` — production Angular build; publishes only `dist/FE/browser/` for one week
 - `lint` — `npm run lint`, `npm run format:check`, then `npm run docs:coverage` (the 90% TSDoc
@@ -433,6 +434,11 @@ dependencies, rerun `npm install`.
   `mcr.microsoft.com/playwright:v1.63.0-noble` image (which ships the browser binaries) and uploads
   `playwright-report/` and `test-results/` as artifacts for one week. This run includes the
   `@smoke`-tagged specs, since they are part of the same suite.
+- `docker` — `build-image` (image `quay.io/buildah/stable`, with `BUILDAH_ISOLATION=chroot` and
+  `STORAGE_DRIVER=vfs`) builds the `Dockerfile` and pushes it to this project's container
+  registry, tagged with `CI_COMMIT_SHORT_SHA`. It runs automatically on a protected `main`
+  pipeline and is a manual button on other branches; see
+  [Containers and Kubernetes](#containers-and-kubernetes).
 
 The `deploy` stage installs a static release over SSH; `smoke` runs
 `E2E_BASE_URL=https://belief-reddit-vm.cloud.ut.ee npm run smoke` afterward.
@@ -544,6 +550,43 @@ A smoke failure fails the pipeline but does not automatically roll back a releas
 Playwright artifacts and coordinate an atomic symlink rollback to a retained release with the
 VM owner. FE jobs never change Nginx, TLS, systemd, PostgreSQL, backend code, or persistent uploads.
 No live VM deployment is performed as part of implementing these repository changes.
+
+## Containers and Kubernetes
+
+The frontend also runs as a container: the `Dockerfile` builds the production bundle and serves it
+with non-root Nginx on port 8080. `nginx/belief.conf` follows the VM's vhost: the same security
+headers, `/api/`, `/api/ws/` and `/uploads/` proxied to `belief-be:8000`, and the `index.html`
+fallback. Keep the two consistent when changing either. Automatic Kubernetes deployment comes in a
+later week, and the static VM deployment stays in use until then.
+
+**Building and pushing images.** The `build-image` CI job builds the `Dockerfile` with Buildah and
+pushes to this project's GitLab registry, `registry.gitlab.cs.ut.ee/devops/teams/belief/fe`. It runs
+automatically on `main` and is a manual button on other branches. It logs in with the per-job
+`CI_REGISTRY_USER` and `CI_REGISTRY_PASSWORD`, so no stored credential is needed.
+
+**Tagging.** Each image is tagged with the commit's short SHA and never `latest`, so a manifest always
+names one exact build. Set it in `k8s/belief-fe-deployment.yaml` in place of `TAG` before applying.
+
+**Pulling from the private registry.** Pods authenticate with a read-only deploy token: Settings →
+Repository → Deploy tokens, with the `read_registry` scope. Store it in a Kubernetes secret, referenced
+by `imagePullSecrets` in the manifest. Never commit the token.
+
+```bash
+kubectl create secret docker-registry belief-gitlab-fe -n ns-belief-staging \
+  --docker-server=registry.gitlab.cs.ut.ee \
+  --docker-username='<deploy token username>' --docker-password='<deploy token>'
+```
+
+**Manifests.** `k8s/belief-fe-deployment.yaml` holds the Deployment and Service. Apply the backend first (BE repo,
+[Containers and Kubernetes](https://gitlab.cs.ut.ee/devops/teams/belief/BE/-/blob/main/docs/dev.md#containers-and-kubernetes)),
+because Nginx exits at startup until `belief-be` resolves. Then:
+
+```bash
+kubectl apply -f k8s/ -n ns-belief-staging
+kubectl port-forward deployment/belief-fe -n ns-belief-staging 4444:8080
+```
+
+Open <http://localhost:4444>. Local port 4444 is the origin the backend's `CORS_ORIGINS` allows.
 
 ## Dependency updates
 

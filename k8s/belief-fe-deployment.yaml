@@ -1,0 +1,54 @@
+# AI assistance: written by Sander Sirge with Claude Code (Anthropic, Nov 2026), then reviewed and
+# tested by the developer. See README.md#ai-usage.
+#
+# BELIEF frontend. Replace TAG with the image tag built by CI before applying. Needs the
+# belief-gitlab-fe Secret. Apply the
+# backend first (BE repo, k8s/): Nginx will not start until belief-be resolves.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: belief-fe
+  labels:
+    app: belief-fe
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: belief-fe
+  template:
+    metadata:
+      labels:
+        app: belief-fe
+    spec:
+      imagePullSecrets:
+        - name: belief-gitlab-fe
+      containers:
+        - name: frontend
+          image: registry.gitlab.cs.ut.ee/devops/teams/belief/fe:5295bf98
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: belief-fe
+  labels:
+    app: belief-fe
+spec:
+  selector:
+    app: belief-fe
+  ports:
+    - port: 8080
+      targetPort: 8080

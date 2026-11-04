@@ -1,0 +1,24 @@
+# Keep the build context small and free of local data and secrets.
+.git
+.gitignore
+.gitlab-ci.yml
+.husky
+.idea
+.vscode
+.claude
+.angular
+.env
+.env.*
+node_modules
+dist
+coverage
+documentation
+playwright-report
+test-results
+blob-report
+e2e
+docs
+k8s
+scripts
+Dockerfile
+.dockerignore
