@@ -15,7 +15,7 @@ import {
 import { SplashState } from '../../../shared/ui/splash/splash-state.service';
 
 /** Milliseconds before the next letter starts to fade in. */
-export const INTRO_TYPING_INTERVAL_MS = 65;
+export const INTRO_TYPING_INTERVAL_MS = 33;
 /** Scroll distance, in viewport heights, at which the intro has faded out and rewinds. */
 export const INTRO_REWIND_VIEWPORTS = 0.32;
 
