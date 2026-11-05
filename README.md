@@ -35,7 +35,7 @@ TypeScript.
 
 ### Getting Started
 
-Prerequisites: Node.js 24 LTS (24.15+) with npm 12, and Git. Install Node.js with the standalone
+Prerequisites: Node.js 24 LTS with npm 12, and Git. Install Node.js with the standalone
 installer, Chocolatey (`choco install nodejs-lts`) or nvm — see
 [dev.md](docs/dev.md#install-nodejs-and-npm) for each option.
 
@@ -111,7 +111,7 @@ running and testing the result before it was committed.
 | Area                               | Main files                                                                                                | People (from Git history) | AI use                                                                                                                                                                             |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Scaffold, dependencies, tooling    | `package.json`, `angular.json`, `tsconfig*.json`, `eslint.config.mjs`, `.prettierrc`, `.husky/pre-commit` | Sander, Georg             | Generated with Claude; gitleaks hook written with Claude Code; Georg's changes assisted by Copilot                                                                                 |
-| CI/CD pipeline and static deploy   | `.gitlab-ci.yml`, `scripts/deploy-static.sh`                                                              | Sander, Ralf, Georg       | Generated with Claude; teammates' changes assisted by Copilot; `secrets-scan` written with Claude Code                                                                             |
+| CI/CD pipeline                     | `.gitlab-ci.yml`                                                                                          | Sander, Ralf, Georg       | Generated with Claude; teammates' changes assisted by Copilot; `secrets-scan` written with Claude Code                                                                             |
 | Containers and Kubernetes          | `Dockerfile`, `.dockerignore`, `nginx/`, `k8s/`                                                           | Sander                    | Written with Claude Code                                                                                                                                                           |
 | Application shell and routing      | `belief-shell.*`, `belief-app.ts`, `environments/`                                                        | Sander, Ralf, Georg       | Generated with Claude; Ralf's shell changes and Georg's wildcard redirect route assisted by Copilot                                                                                |
 | Posts feed, form and voting        | `context/posts/` (`domain/`, `data-access/`, `state/`, `ui/`)                                             | Georg, Sander, Ralf       | Georg's first post form and like/dislike work and Ralf's title/image and authenticated feed rewrite assisted by Copilot; Sander's restructure and validation generated with Claude |
@@ -156,12 +156,11 @@ See [dev.md](docs/dev.md#tooling-status) for the tooling inventory and commands,
 ## CI/CD
 
 - Pipeline is defined in `.gitlab-ci.yml`.
-- Stages are `build`, `static-analysis`, `test`, `docker`, `log-check`, `deploy` and `smoke`.
+- Stages are `build`, `static-analysis`, `test`, `docker`, `log-check`, `deploy`, `smoke` and `release`.
 - Regular jobs build/check/test the FE; deployment to Kubernetes starts automatically after successful
   checks on protected `main` push/web pipelines, followed by public smoke checks.
 - See [dev.md](docs/dev.md#gitlab-cicd) for actual jobs, artifacts and badge interpretation,
-  and [Containers and Kubernetes](docs/dev.md#containers-and-kubernetes) for the deployment. The VM
-  jobs are phasing out and kept in `ci/vm-deploy.gitlab-ci.yml`, which the pipeline does not include.
+  and [Containers and Kubernetes](docs/dev.md#containers-and-kubernetes) for the deployment.
 
 ## Development Workflow
 
@@ -175,7 +174,7 @@ Git steps and naming conventions are the shared policy in
 - [x] Local quality tooling, source documentation, SAST and secret detection configured
 - [x] Blocking gitleaks secret scanning in the husky hook and CI, CSP-compatible production build
       (no inline scripts or styles in `index.html`) and unknown-URL redirect to the feed
-- [x] Static release deployment and deployed read-only smoke workflow configured
-- [x] Matching auth/realtime backend revision verified in production (feed, account, images and live updates over HTTPS on the VM)
+- [x] Automatic Kubernetes deployment and deployed read-only smoke workflow configured
+- [x] Matching auth/realtime backend revision verified in production (feed, account and live updates over HTTPS on Kubernetes)
 - [ ] Automated axe checks — not installed; see [accessibility](docs/conventions.md#accessibility)
 - [ ] SonarQube / SonarCloud — optional, not set up

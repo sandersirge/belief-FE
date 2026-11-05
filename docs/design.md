@@ -342,7 +342,7 @@ FE build-specific environment selection remains documented under [Folder structu
 The shared [contract limitations](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/api-contract.md#deployment-requirements-and-remaining-limitations)
 cover missing-Origin handling, lack of a CSRF-token protocol and realtime limitations.
 Branch verification is not production verification. FE-owned release mechanics are in
-[dev.md](dev.md#static-vm-deployment); cross-stack prerequisites are in the shared
+[dev.md](dev.md#containers-and-kubernetes); cross-stack prerequisites are in the shared
 [deployment checklist](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/deployment.md#deployment-checklist).
 
 ## Important functions and signatures
