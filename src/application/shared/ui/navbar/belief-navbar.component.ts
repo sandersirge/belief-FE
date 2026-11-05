@@ -1,5 +1,6 @@
 // AI assistance: developed by Ralf Andreas Vendel with GitHub Copilot (auto mode, GPT-6)
-// assisting, then reviewed and tested by the team. See README.md#ai-usage.
+// assisting; Sander Sirge's logo glow made with Claude (Anthropic). Reviewed and tested by the
+// team. See README.md#ai-usage.
 //
 import { Component, inject, output } from '@angular/core';
 import { AccountDialog } from '../../../context/auth/ui/account-dialog.component';
@@ -11,7 +12,7 @@ import { SessionStore } from '../../../context/auth/state/session-store.service'
   imports: [AccountDialog],
   template: `
     <nav aria-label="Main navigation">
-      <h1>Belief Reddit</h1>
+      <h1><span class="brand" (pointermove)="trackGlow($event)">Belief Reddit</span></h1>
       <button
         #account
         type="button"
@@ -34,6 +35,12 @@ import { SessionStore } from '../../../context/auth/state/session-store.service'
     <app-account-dialog #dialog (openedChange)="accountOpened.emit($event)" />
   `,
   styles: `
+    :host {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: block;
+    }
     nav {
       display: grid;
       grid-template-columns: 3rem minmax(0, 1fr) 3rem;
@@ -47,6 +54,35 @@ import { SessionStore } from '../../../context/auth/state/session-store.service'
       text-align: center;
       font-size: clamp(1.2rem, 4vw, 1.8rem);
       margin: 0;
+    }
+    .brand {
+      position: relative;
+      isolation: isolate;
+      display: inline-block;
+      margin-block: -0.15em;
+      padding: 0.15em 0.5em;
+      overflow: hidden;
+      border-radius: 0.5rem;
+    }
+    /* A soft cyan circle at the cursor, clipped to the logo and fading in and out on hover. */
+    .brand::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: radial-gradient(
+        circle 3rem at var(--glow-x, 50%) var(--glow-y, 50%),
+        var(--color-accent-glow),
+        transparent
+      );
+      opacity: 0;
+      transition: opacity 0.3s var(--ease);
+      pointer-events: none;
+    }
+    @media (hover: hover) {
+      .brand:hover::before {
+        opacity: 1;
+      }
     }
     .account-button {
       grid-column: 3;
@@ -81,4 +117,16 @@ export class BeliefNavbar {
   protected readonly session = inject(SessionStore);
   /** Whether the account dialog currently owns the shared notification viewport. */
   readonly accountOpened = output<boolean>();
+
+  /**
+   * Move the logo's glow to the cursor.
+   *
+   * @param event - Pointer movement over the logo.
+   */
+  protected trackGlow(event: PointerEvent): void {
+    const logo = event.currentTarget as HTMLElement;
+    const bounds = logo.getBoundingClientRect();
+    logo.style.setProperty('--glow-x', `${event.clientX - bounds.left}px`);
+    logo.style.setProperty('--glow-y', `${event.clientY - bounds.top}px`);
+  }
 }

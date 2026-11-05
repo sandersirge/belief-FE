@@ -304,6 +304,5 @@ describe('PostForm', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('form')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Open Account in the navigation bar');
   });
 });

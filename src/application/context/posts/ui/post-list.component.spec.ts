@@ -77,6 +77,14 @@ describe('PostList', () => {
     expect(items.length).toBe(1);
   });
 
+  it('titles the feed for every viewer, even when it is empty', () => {
+    const fixture = TestBed.createComponent(PostList);
+    createServiceWithPosts([]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.feed h2')?.textContent).toBe('Your Feed');
+  });
+
   it('should render nothing when there are no posts', () => {
     const fixture = TestBed.createComponent(PostList);
     createServiceWithPosts([]);

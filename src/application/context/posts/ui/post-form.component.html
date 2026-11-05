@@ -3,7 +3,7 @@
   <form [formGroup]="postForm" (ngSubmit)="onSubmit()">
     <app-error-toast [messages]="formErrors()" (dismissed)="dismissError($event)" />
 
-    <h2 class="form-title">What's on your mind?</h2>
+    <h2 class="form-title">Create a post</h2>
     <div class="author-row">
       <p class="account-author">
         Posting as <strong>{{ displayedAuthor() }}</strong>
@@ -73,9 +73,4 @@
       }
     </button>
   </form>
-} @else {
-  <section aria-labelledby="post-login-heading">
-    <h2 id="post-login-heading" class="form-title">What's on your mind?</h2>
-    <p>Open Account in the navigation bar to log in or register and create a post.</p>
-  </section>
 }

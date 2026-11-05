@@ -1,15 +1,18 @@
 // AI assistance: first version generated with Claude (Anthropic), then reviewed, run and tested
 // by the developer; later changes by the team, those by Ralf Andreas Vendel made with GitHub
-// Copilot (auto mode, GPT-6) assisting and Sander Sirge's loading screen made with Claude
-// (Anthropic). See README.md#ai-usage.
+// Copilot (auto mode, GPT-6) assisting and Sander Sirge's loading screen and parallax background
+// made with Claude (Anthropic). See README.md#ai-usage.
 //
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { BeliefNavbar } from './shared/ui/navbar/belief-navbar.component';
 import { NotificationViewport } from './shared/ui/notifications/notification-viewport.component';
 import { AuthActionsService } from './context/auth/state/auth-actions.service';
 import { ErrorToast } from './shared/ui/error-toast/error-toast.component';
+import { ParallaxBackground } from './shared/ui/parallax/parallax-background.component';
+import { ScrollTopButton } from './shared/ui/scroll-top/scroll-top-button.component';
 import { SplashScreen } from './shared/ui/splash/splash-screen.component';
+import { SplashState } from './shared/ui/splash/splash-state.service';
 
 /** Shortest time the loading screen stays up, so its text animation can finish. */
 export const SPLASH_MIN_DURATION_MS = 1200;
@@ -22,7 +25,15 @@ export const SPLASH_MIN_DURATION_MS = 1200;
  * routed components under `src/application/context/`.
  */
 @Component({
-  imports: [RouterOutlet, BeliefNavbar, NotificationViewport, ErrorToast, SplashScreen],
+  imports: [
+    RouterOutlet,
+    BeliefNavbar,
+    NotificationViewport,
+    ErrorToast,
+    ParallaxBackground,
+    ScrollTopButton,
+    SplashScreen,
+  ],
   selector: 'app-belief-shell',
   styleUrl: './belief-shell.component.scss',
   templateUrl: './belief-shell.component.html',
@@ -41,5 +52,7 @@ export class BeliefShell {
   constructor() {
     const timer = setTimeout(() => this.minimumElapsed.set(true), SPLASH_MIN_DURATION_MS);
     inject(DestroyRef).onDestroy(() => clearTimeout(timer));
+    const splashState = inject(SplashState);
+    effect(() => splashState.visible.set(this.splashVisible()));
   }
 }

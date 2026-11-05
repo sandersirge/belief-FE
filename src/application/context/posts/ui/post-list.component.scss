@@ -11,6 +11,19 @@
   border-radius: 0.75rem;
 }
 
+// Lets the parallax scene show through; the blur keeps the text readable over it.
+.posts-section {
+  background: color-mix(in srgb, var(--color-surface) 45%, transparent);
+  backdrop-filter: blur(3px);
+}
+
+// At least a screen tall, so the hand-off between scenes completes even with few posts. The space
+// below lets the last post scroll up to the middle of the window, where posts become solid.
+.feed {
+  min-height: 100vh;
+  padding-bottom: 38vh;
+}
+
 .status-message {
   color: var(--color-text-muted);
   text-align: center;
