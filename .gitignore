@@ -55,3 +55,6 @@ node_modules
 .gemini/
 .mcp.json
 *.tmp
+
+# CI download cache
+.npm/

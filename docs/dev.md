@@ -233,7 +233,7 @@ The generated output is ignored by Git, so it is always built from the current s
 committed and allowed to drift.
 
 Compodoc also reports a **documentation coverage** percentage — the share of public API that carries
-TSDoc. A **90% minimum** is enforced, and this check runs in CI as part of the `lint` stage:
+TSDoc. A **90% minimum** is enforced, and this check runs in CI as part of the `lint` job in the `static-analysis` stage:
 
 ```powershell
 npm run docs:coverage
@@ -419,18 +419,60 @@ dependencies, rerun `npm install`.
 
 ## GitLab CI/CD
 
-`../.gitlab-ci.yml` runs on a GitLab runner using the `node:24.22.1` image and `npm ci`:
+Each box is a stage and runs after the one before it succeeds; jobs inside a stage run side by side.
 
-- `build` — production Angular build; publishes only `dist/FE/browser/` for one week
-- `lint` — `npm run lint`, `npm run format:check`, then `npm run docs:coverage` (the 90% TSDoc
-  documentation-coverage gate)
-- `type-check` — `npm run typecheck`
+```mermaid
+flowchart TB
+    subgraph s1["build"]
+        build["build"]
+    end
+    subgraph s2["static-analysis"]
+        direction TB
+        lint["lint"]
+        typecheck["type-check"]
+    end
+    subgraph s3["test"]
+        direction TB
+        unit["unit-tests"]
+        e2e["e2e-tests"]
+        sast["sast"]
+        secretdetection["secret_detection"]
+        secretsscan["secrets-scan"]
+    end
+    subgraph s4["docker"]
+        image["build-image<br/>manual on other branches"]
+    end
+    subgraph s5["log-check"]
+        logscan["log-scan"]
+    end
+    subgraph s6["deploy"]
+        deploy["deploy-kubernetes"]:::mainOnly
+    end
+    subgraph s7["smoke"]
+        smoke["smoke-kubernetes"]:::mainOnly
+    end
+    subgraph s8[".post"]
+        logscanfinal["log-scan-final<br/>runs even after a failure"]:::mainOnly
+    end
+    s1 --> s2 --> s3 --> s4 --> s5 --> s6 --> s7 --> s8
+    classDef mainOnly stroke-width:3px,stroke-dasharray:6 3
+```
+
+Dashed boxes run only on protected `main`. `secrets-scan` has `needs: []`, so it starts as soon as the
+pipeline does instead of waiting for the earlier stages.
+
+`../.gitlab-ci.yml` runs on a GitLab runner. Node jobs share the `.node` template, which uses the
+`node:24.22.2` image and `npm ci`, and caches npm's downloads in `.npm/` until `package-lock.json`
+changes. Jobs that run only on protected `main` use the `.on-main` template:
+
+- `build` — production Angular build, checking that it produces `dist/FE/browser/index.html`
+- `static-analysis` — `lint` runs `npm run lint`, `npm run format:check`, then `npm run docs:coverage`
+  (the 90% TSDoc documentation-coverage gate); `type-check` runs `npm run typecheck`
 - `test` — `unit-tests` runs `npm run test:coverage` (the 90% gate applies here), publishes the
   `coverage/` directory as an artifact, and feeds the Cobertura report to GitLab for coverage
   annotations; `sast` and `secret_detection` run GitLab's built-in SAST and secret-scanning
   analyzers; `secrets-scan` runs gitleaks as a blocking check (see
-  [Secrets detection](#secrets-detection))
-- `e2e` — `e2e-tests` runs Playwright in the official
+  [Secrets detection](#secrets-detection)); `e2e-tests` runs Playwright in the official
   `mcr.microsoft.com/playwright:v1.63.0-noble` image (which ships the browser binaries) and uploads
   `playwright-report/` and `test-results/` as artifacts for one week. This run includes the
   `@smoke`-tagged specs, since they are part of the same suite.
@@ -440,8 +482,11 @@ dependencies, rerun `npm install`.
   pipeline and is a manual button on other branches; see
   [Containers and Kubernetes](#containers-and-kubernetes).
 
-The `deploy` stage installs a static release over SSH; `smoke` runs
-`E2E_BASE_URL=https://belief-reddit-vm.cloud.ut.ee npm run smoke` afterward.
+The `deploy` stage's `deploy-kubernetes` applies the manifests (see
+[Containers and Kubernetes](#containers-and-kubernetes)); `smoke-kubernetes` then runs
+`E2E_BASE_URL=https://belief.kubernetes.devops.cs.ut.ee npm run smoke`. The VM jobs are **phasing out**:
+they are disabled and kept in `../ci/vm-deploy.gitlab-ci.yml`, which the pipeline does not include, so
+the SSH details below apply only if they are used again.
 Local smoke runs mock the startup posts request. Deployed runs do not mock API requests and
 check `/api/health`, posts loading, console errors, and same-origin uploaded images when present.
 These checks are read-only and never create posts or votes.
@@ -482,7 +527,7 @@ Secrets never live in the repository or in job output:
   the file and rule but not the secret.
   `secret_detection` additionally feeds GitLab's security report but never fails a pipeline on its
   own.
-- **In the job logs.** `log-scan` (own `log-check` stage, after `e2e` and before `deploy`) runs
+- **In the job logs.** `log-scan` (own `log-check` stage, after the tests and before `deploy`) runs
   `scripts/scan-job-logs.sh`: it downloads the log of every finished job in the pipeline through the
   GitLab API and runs gitleaks over them, so a secret printed in any log fails the pipeline and
   blocks the deploy. `log-scan-final` repeats this in `.post` on `main` to cover the `deploy` and
@@ -559,8 +604,8 @@ headers, `/api/`, `/api/ws/` and `/uploads/` proxied to `belief-be:8000`, and th
 fallback. Keep the two consistent when changing either.
 
 The application runs at <https://belief.kubernetes.devops.cs.ut.ee>, and the pipeline deploys it. The
-static VM deployment is **phasing out**: its CI jobs are commented out, and `scripts/deploy-static.sh`
-stays for reference until it is removed. The whole architecture, configuration and pipeline setup are
+static VM deployment is **phasing out**: its CI jobs are in `ci/vm-deploy.gitlab-ci.yml`, which the
+pipeline does not include, and `scripts/deploy-static.sh` stays for reference until it is removed. The whole architecture, configuration and pipeline setup are
 in the BE repo's
 [Containers and Kubernetes](https://gitlab.cs.ut.ee/devops/teams/belief/BE/-/blob/main/docs/dev.md#containers-and-kubernetes).
 
@@ -568,6 +613,10 @@ in the BE repo's
 Service, and Nginx serves the files and proxies the backend's paths. Its
 `cert-manager.io/cluster-issuer: letsencrypt-prod` annotation makes cert-manager create and renew the
 certificate in the `belief-fe-tls` Secret.
+
+**Browser caching.** Nginx sends `Cache-Control: no-cache` for `index.html` and other unhashed files, so
+browsers revalidate them and a new deploy shows at once. Build files with a content hash in their name
+are `public, max-age=31536000, immutable`. Responses from the backend get no added cache header.
 
 **Building and pushing images.** The `build-image` CI job builds the `Dockerfile` with Buildah and
 pushes to this project's GitLab registry, `registry.gitlab.cs.ut.ee/devops/teams/belief/fe`. Buildah

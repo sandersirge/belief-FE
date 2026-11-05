@@ -156,12 +156,12 @@ See [dev.md](docs/dev.md#tooling-status) for the tooling inventory and commands,
 ## CI/CD
 
 - Pipeline is defined in `.gitlab-ci.yml`.
-- Stages are `build`, `lint`, `type-check`, `test`, `e2e`, `deploy` and `smoke`.
-- Regular jobs build/check/test the FE; when `FE_DEPLOY_ENABLED=true`, deployment starts
-  automatically after successful checks on protected `main` push/web pipelines, followed by public
-  smoke checks.
+- Stages are `build`, `static-analysis`, `test`, `docker`, `log-check`, `deploy` and `smoke`.
+- Regular jobs build/check/test the FE; deployment to Kubernetes starts automatically after successful
+  checks on protected `main` push/web pipelines, followed by public smoke checks.
 - See [dev.md](docs/dev.md#gitlab-cicd) for actual jobs, artifacts and badge interpretation,
-  and [Static VM deployment](docs/dev.md#static-vm-deployment) for FE variables and release mechanics.
+  and [Containers and Kubernetes](docs/dev.md#containers-and-kubernetes) for the deployment. The VM
+  jobs are phasing out and kept in `ci/vm-deploy.gitlab-ci.yml`, which the pipeline does not include.
 
 ## Development Workflow
 
