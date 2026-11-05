@@ -1,0 +1,33 @@
+// AI assistance: written by Sander Sirge with Claude Code (Anthropic, Nov 2026), then reviewed and
+// tested by the developer. See README.md#ai-usage.
+//
+:host {
+  display: block;
+  margin-bottom: 1.5rem;
+}
+
+h2 {
+  margin: 0;
+  font-size: clamp(1.8rem, 5vw, 3rem);
+  line-height: 1.15;
+  text-align: center;
+  text-shadow: 0 0.1rem 1rem var(--color-bg);
+  opacity: 0;
+  transform: translateY(4rem);
+  transition:
+    opacity 0.8s var(--ease),
+    transform 0.8s var(--ease);
+
+  &.shown {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+// Without motion the title has no reason to wait for its position.
+@media (prefers-reduced-motion: reduce) {
+  h2 {
+    opacity: 1;
+    transform: none;
+  }
+}

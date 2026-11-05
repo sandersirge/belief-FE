@@ -1,0 +1,91 @@
+// AI assistance: written by Sander Sirge with Claude Code (Anthropic, Nov 2026), then reviewed and
+// tested by the developer. See README.md#ai-usage.
+//
+// The tall section gives the first scene its scroll distance while the text stays in place.
+.intro {
+  height: 110vh;
+}
+
+.intro-text {
+  position: sticky;
+  top: 26vh;
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+  text-align: center;
+  text-shadow: 0 0.1rem 1rem var(--color-bg);
+}
+
+h2 {
+  margin: 0;
+  font-size: clamp(1.8rem, 5vw, 3rem);
+  line-height: 1.15;
+}
+
+// Everything below the heading sits lower, but stays above the mountain ridge. Moving it with
+// `translate` leaves the sticky box's size, and so its scroll distance, unchanged.
+p,
+.scroll-arrow {
+  translate: 0 11vh;
+}
+
+p {
+  margin: 0;
+  max-width: 34rem;
+  font-size: clamp(1rem, 2.4vw, 1.2rem);
+}
+
+.letter {
+  opacity: 0;
+
+  &.shown {
+    opacity: 1;
+    transition: opacity 0.7s var(--ease);
+  }
+}
+
+.scroll-arrow {
+  width: 2rem;
+  height: 2rem;
+  margin-top: 0.5rem;
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 0.35rem var(--color-accent-glow));
+  opacity: 0;
+  animation: arrow-bounce 1.6s var(--ease) infinite;
+
+  &.shown {
+    opacity: 1;
+    transition: opacity 0.7s var(--ease);
+  }
+}
+
+@keyframes arrow-bounce {
+  50% {
+    transform: translateY(0.6rem);
+  }
+}
+
+// The text leaves early, before the feed rises into its lower rows.
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .intro-text {
+      animation-name: intro-leave;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(root);
+      animation-range: 14vh 30vh;
+    }
+  }
+}
+
+@keyframes intro-leave {
+  to {
+    opacity: 0;
+    transform: translateY(-1.5rem);
+  }
+}

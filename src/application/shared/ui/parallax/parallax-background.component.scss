@@ -1,0 +1,111 @@
+// AI assistance: written by Sander Sirge with Claude Code (Anthropic, Nov 2026), then reviewed and
+// tested by the developer. See README.md#ai-usage.
+//
+.parallax,
+.scene {
+  position: absolute;
+  inset: 0;
+}
+
+.parallax {
+  position: fixed;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+// Taller than the viewport, so the fastest layer still reaches the bottom after moving up 40vh.
+.layer {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 140vh;
+
+  img {
+    object-fit: cover;
+  }
+}
+
+// Without scroll-driven animations, or with reduced motion, the first scene stays as a still picture.
+.forest {
+  display: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .layer,
+    .forest {
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(root);
+    }
+
+    .layer {
+      animation-name: parallax-rise;
+    }
+
+    // The first scene runs for the intro; the forest then takes over for the rest of the page.
+    .night .layer {
+      animation-range: 0 60vh;
+    }
+
+    .forest {
+      display: block;
+      animation-name: parallax-appear;
+      animation-range: 50vh 70vh;
+
+      .layer {
+        animation-range: 50vh 100%;
+      }
+    }
+
+    .sky {
+      --parallax-shift: -4vh;
+    }
+
+    .ridge-far {
+      --parallax-shift: -10vh;
+    }
+
+    .ridge-near {
+      --parallax-shift: -22vh;
+    }
+
+    .pines {
+      --parallax-shift: -40vh;
+    }
+
+    .lake {
+      --parallax-shift: -6vh;
+    }
+
+    .mist {
+      --parallax-shift: -7vh;
+    }
+
+    // Stays close to the lake's speed, so the banks never lift off the water.
+    .shore {
+      --parallax-shift: -8vh;
+    }
+
+    .fireflies {
+      --parallax-shift: -30vh;
+    }
+
+    .front-trees {
+      --parallax-shift: -40vh;
+    }
+  }
+}
+
+@keyframes parallax-rise {
+  to {
+    transform: translateY(var(--parallax-shift));
+  }
+}
+
+@keyframes parallax-appear {
+  from {
+    opacity: 0;
+  }
+}

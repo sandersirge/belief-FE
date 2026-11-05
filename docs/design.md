@@ -80,10 +80,17 @@ src/
           notification-viewport.component.scss
           signed-out-notice.component.ts # renderless signed-out notification publisher
           signed-out-notice.component.spec.ts
-        navbar/belief-navbar.component.ts  # centered h1 and right account icon
+        navbar/belief-navbar.component.ts  # sticky centered h1, logo glow and right account icon
+        parallax/parallax-background.component.ts  # two decorative night scenes behind the page
+        parallax/parallax-background.component.scss  # scroll-driven layer shifts and scene change
+        parallax/parallax-background.component.spec.ts
+        scroll-top/scroll-top-button.component.ts  # back-to-top button after the first scene
+        scroll-top/scroll-top-button.component.scss
+        scroll-top/scroll-top-button.component.spec.ts
         splash/splash-screen.component.ts  # decorative loading screen (brand + slogan)
         splash/splash-screen.component.scss
         splash/splash-screen.component.spec.ts
+        splash/splash-state.service.ts     # tells other components when the loading screen has gone
     context/
       posts/                       # posts feature (lazily loaded at the '' route)
         domain/
@@ -100,7 +107,13 @@ src/
           posts-data-access.service.ts       # HttpClient calls against the backend's posts REST API
           posts-data-access.service.spec.ts
         ui/
-          post-list.component.ts        # routed container: form + feed, wires vote events
+          feed-intro.component.ts       # text over the first scene, fading in letter by letter
+          feed-intro.component.scss
+          feed-intro.component.spec.ts
+          feed-title.component.ts       # "Your Feed" heading, animated once it scrolls into view
+          feed-title.component.scss
+          feed-title.component.spec.ts
+          post-list.component.ts        # routed container: intro + form + feed, wires vote events
           post-list.component.html       # post-list template (includes loading/error UI)
           post-list.component.scss       # post-list block styling (form/posts section surfaces)
           post-list.component.spec.ts
@@ -366,7 +379,15 @@ covered through `TestBed` unit tests and, end to end, by the Playwright suite.
 ```ts
 // src/application/belief-shell.component.ts
 @Component({
-  imports: [RouterOutlet, BeliefNavbar, NotificationViewport, ErrorToast, SplashScreen],
+  imports: [
+    RouterOutlet,
+    BeliefNavbar,
+    NotificationViewport,
+    ErrorToast,
+    ParallaxBackground,
+    ScrollTopButton,
+    SplashScreen,
+  ],
   selector: 'app-belief-shell',
   styleUrl: './belief-shell.component.scss',
   templateUrl: './belief-shell.component.html',
@@ -377,12 +398,12 @@ export class BeliefShell {
 }
 ```
 
-The root composes the loading screen, the centered navbar, one notification viewport and
-`<router-outlet>`. `SplashScreen` (brand letters staggering in, then the slogan "Your beliefs, voted
+The root composes the loading screen, the parallax background, the centered navbar, one notification
+viewport, the scroll-to-top button and `<router-outlet>`. `SplashScreen` (brand letters staggering in, then the slogan "Your beliefs, voted
 on.") covers the page until the session lookup has finished and at least `SPLASH_MIN_DURATION_MS`
 (1.2 s) has passed, then fades out through Angular's `animate.leave`. Meanwhile the navbar and feed
 render underneath, `inert` and `aria-busy`, and fade in as the splash leaves; the splash itself is
-`aria-hidden`.
+`aria-hidden`. `SplashState` shares that visibility, so `FeedIntro` starts only once the splash has gone.
 `BeliefNavbar` opens the anchored native account dialog under the right-hand icon.
 The modal supplies backdrop, focus trapping, Escape/outside/close dismissal and focus restoration.
 It fades and scales in from the account button's corner and plays the reverse before every close
@@ -405,7 +426,9 @@ whose progress bar and ✓ items update as the user types, built from the same
 ### Posts feature
 
 Reachable at `/`. Public browsing remains available to visitors. Creating posts, voting, and changing
-privacy require a signed-in account; unauthenticated controls explain that requirement. The
+privacy require a signed-in account; unauthenticated controls explain that requirement. The page
+opens with `FeedIntro`, whose text differs for signed-in users and visitors; the composer is rendered
+only for signed-in users, and visitors are told in the intro how to log in or register. The
 displayed author comes from the logged-in account or the anonymous toggle, while ownership remains
 with the account. Owners can make their posts private; only the backend can enforce private-post
 visibility. The `AuthPanel` provides registration, login/logout, and password changes requiring the
@@ -450,6 +473,26 @@ The application uses a small navy/cyan palette defined as CSS custom properties 
 - Published post author metadata and vote controls align to the right edge of the card. The composer
   author/anonymous-option row and post headings, privacy controls and status messages stay centered;
   form labels, field text and multiline post content stay left-aligned.
+- `ParallaxBackground` fixes two decorative scenes behind the page, built from SVG layers in
+  `public/parallax/`: a mountain night (`sky`, `ridge-far`, `ridge-near`, `pines`), then a forest lake
+  (`lake`, `mist`, `shore`, `fireflies`, `front-trees`). CSS scroll-driven animations
+  (`animation-timeline: scroll(root)`) move nearer layers further, and the second scene appears between
+  50vh and 70vh of scroll. Without browser support, or with reduced motion, the layers stay still. The
+  whole background is `aria-hidden`, and its images have empty `alt` text.
+- `FeedIntro` shows its rows over the first scene: the heading high up, the other rows and a bouncing
+  arrow lower down but above the mountain ridge. Letters fade in one at a time and the arrow appears last. Each row keeps its full
+  size throughout, so the layout does not shift, and a visually hidden copy gives assistive technology
+  the complete text. The text fades out between 14vh and 30vh of scroll, before the feed reaches it, and
+  plays again when the page returns to the top. Reduced motion shows it at once.
+- `FeedTitle`, the "Your Feed" heading, opens the feed. An `IntersectionObserver` triggers it once it has
+  scrolled far enough up; it then fades in and rises into place over 0.8 s, whatever the scrolling does.
+  It plays again after the page returns above it. With reduced motion it is simply visible.
+- The feed block and post cards are translucent, so the scenery shows through. Using `view()` timelines,
+  each card is most opaque at the middle of the viewport and fades towards the edges; it turns solid on
+  hover or keyboard focus.
+- The navbar stays sticky at the top, and its logo has a cyan glow that follows the cursor.
+  `ScrollTopButton` appears at the bottom left after 0.7 of a viewport of scrolling. The favicon is
+  `public/favicon.svg`.
 
 ## XSS mitigation
 

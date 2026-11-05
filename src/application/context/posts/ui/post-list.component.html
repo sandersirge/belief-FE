@@ -1,27 +1,35 @@
 <!-- AI assistance: developed by the team: Sander Sirge's changes made with Claude (Anthropic) and those by Ralf Andreas Vendel with GitHub Copilot (auto mode, GPT-6) assisting, then reviewed and tested by the team. See README.md#ai-usage. -->
-<section class="form-section">
-  <app-post-form />
-</section>
+<app-feed-intro [rows]="introRows()" />
 <app-signed-out-notice />
 
-@if (postsState.loading()) {
-  <p class="status-message">Loading posts…</p>
-}
+<div class="feed">
+  <app-feed-title />
 
-<app-error-toast
-  [messages]="postsState.error() ? [postsState.error()!] : []"
-  (dismissed)="postsState.dismissError()"
-/>
-
-<section class="posts-section">
-  @for (post of postsState.posts(); track post.id) {
-    <app-post-item
-      [post]="post"
-      [canVote]="!!auth.user()"
-      [pending]="postsState.pendingPostIds().has(post.id)"
-      (upvote)="postsState.upvote($event)"
-      (downvote)="postsState.downvote($event)"
-      (privacyChanged)="postsState.setPrivacy($event.id, $event.isPrivate)"
-    />
+  @if (auth.user()) {
+    <section class="form-section">
+      <app-post-form />
+    </section>
   }
-</section>
+
+  @if (postsState.loading()) {
+    <p class="status-message">Loading posts…</p>
+  }
+
+  <app-error-toast
+    [messages]="postsState.error() ? [postsState.error()!] : []"
+    (dismissed)="postsState.dismissError()"
+  />
+
+  <section class="posts-section">
+    @for (post of postsState.posts(); track post.id) {
+      <app-post-item
+        [post]="post"
+        [canVote]="!!auth.user()"
+        [pending]="postsState.pendingPostIds().has(post.id)"
+        (upvote)="postsState.upvote($event)"
+        (downvote)="postsState.downvote($event)"
+        (privacyChanged)="postsState.setPrivacy($event.id, $event.isPrivate)"
+      />
+    }
+  </section>
+</div>

@@ -1,7 +1,9 @@
-<!-- AI assistance: first version generated with Claude (Anthropic), then reviewed, run and tested by the developer; later changes by the team, those by Ralf Andreas Vendel made with GitHub Copilot (auto mode, GPT-6) assisting and Sander Sirge's loading screen made with Claude (Anthropic). See README.md#ai-usage. -->
+<!-- AI assistance: first version generated with Claude (Anthropic), then reviewed, run and tested by the developer; later changes by the team, those by Ralf Andreas Vendel made with GitHub Copilot (auto mode, GPT-6) assisting and Sander Sirge's loading screen and parallax background made with Claude (Anthropic). See README.md#ai-usage. -->
 @if (splashVisible()) {
   <app-splash-screen animate.leave="splash-leave" />
 }
+<!-- Outside .app-content: its reveal transform would otherwise move this fixed layer. -->
+<app-parallax-background />
 <div
   class="app-content"
   [class.revealed]="!splashVisible()"
@@ -22,6 +24,7 @@
   kind="info"
   (dismissed)="auth.clearFeedback()"
 />
+<app-scroll-top-button />
 @if (!accountOpen() && !splashVisible()) {
   <app-notification-viewport />
 }
