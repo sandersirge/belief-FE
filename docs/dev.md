@@ -22,7 +22,6 @@
 - [Run pre-commit checks](#run-pre-commit-checks)
 - [GitLab CI/CD](#gitlab-cicd)
   - [Secrets detection](#secrets-detection)
-  - [Static VM deployment](#static-vm-deployment)
 - [Containers and Kubernetes](#containers-and-kubernetes)
 - [Dependency updates](#dependency-updates)
 - [Development workflow](#development-workflow)
@@ -38,8 +37,7 @@
 
 The bare minimum for a fresh machine; each item is installed once:
 
-- **Node.js 24 LTS**, 24.22 or newer (CI runs `node:24.22.1`). Angular also
-  accepts 22.22.3+ or 26+, but not Node 23 or 25.
+- **Node.js 24 LTS** (`../.gitlab-ci.yml` shows the exact version CI runs).
 - **npm 12** (pinned via the `packageManager` field in `../package.json`).
   npm ships with Node.js; upgrade the bundled one with `npm install -g npm@12`.
 - **Git** (`winget install Git.Git` on Windows).
@@ -65,8 +63,8 @@ up competing on `PATH`.
   a new elevated terminal:
 
   ```powershell
-  nvm install 24.15.0
-  nvm use 24.15.0
+  nvm install 24
+  nvm use 24
   ```
 
   On macOS/Linux use [nvm](https://github.com/nvm-sh/nvm) the same way
@@ -80,7 +78,7 @@ node --version
 npm --version
 ```
 
-`node --version` should print `v24.15.0` or newer and `npm --version` `12.x`.
+`node --version` should print `v24.x` and `npm --version` `12.x`.
 
 ## Clone and set up
 
@@ -195,13 +193,8 @@ The following tooling is currently present and usable in local development:
 | Compodoc 2          | Config in `../tsconfig.doc.json`; output in `../documentation/` (git-ignored)      | `npm run docs`, `npm run docs:serve`                                                 |
 | GitLab CI/CD        | Configured in `../.gitlab-ci.yml`                                                  | CI runs build, lint/format, type-check, unit tests with coverage, and Playwright e2e |
 
-Dependency declarations are in `../package.json`; exact resolutions are in `../package-lock.json`.
-The currently resolved versions are:
-
-- Runtime: Angular 22.1.5, RxJS 7.8.2, tslib 2.8.1; TypeScript 6.0.3 and Angular CLI/build 22.1.7.
-- Tests: Vitest 4.1.11, jsdom 28.1.0, `@vitest/coverage-istanbul` 4.1.11, Playwright 1.63.0.
-- Quality/docs: ESLint 9.39.5, angular-eslint 22.5.0, typescript-eslint 8.70.0,
-  eslint-config-prettier 10.1.8, Prettier 3.9.6, Husky 9.1.7, lint-staged 17.5.1, Compodoc 2.0.0.
+Dependency declarations are in `../package.json`, and exact versions are in `../package-lock.json`.
+Renovate keeps changing those, so the docs do not repeat them.
 
 ## Browse the API documentation
 
@@ -329,7 +322,7 @@ To smoke-test a deployed environment rather than a local dev server, point it at
 server is started:
 
 ```powershell
-$env:E2E_BASE_URL = "https://belief-reddit-vm.cloud.ut.ee"
+$env:E2E_BASE_URL = "https://belief.kubernetes.devops.cs.ut.ee"
 npm run smoke
 ```
 
@@ -461,9 +454,8 @@ flowchart TB
 Dashed boxes run only on protected `main`. `secrets-scan` has `needs: []`, so it starts as soon as the
 pipeline does instead of waiting for the earlier stages.
 
-`../.gitlab-ci.yml` runs on a GitLab runner. Node jobs share the `.node` template, which uses the
-`node:24.22.2` image and `npm ci`, and caches npm's downloads in `.npm/` until `package-lock.json`
-changes. Jobs that run only on protected `main` use the `.on-main` template:
+`../.gitlab-ci.yml` runs on a GitLab runner. Node jobs share the `.node` template, which runs `npm ci`.
+Jobs that run only on protected `main` use the `.on-main` template:
 
 - `build` — production Angular build, checking that it produces `dist/FE/browser/index.html`
 - `static-analysis` — `lint` runs `npm run lint`, `npm run format:check`, then `npm run docs:coverage`
@@ -472,8 +464,8 @@ changes. Jobs that run only on protected `main` use the `.on-main` template:
   `coverage/` directory as an artifact, and feeds the Cobertura report to GitLab for coverage
   annotations; `sast` and `secret_detection` run GitLab's built-in SAST and secret-scanning
   analyzers; `secrets-scan` runs gitleaks as a blocking check (see
-  [Secrets detection](#secrets-detection)); `e2e-tests` runs Playwright in the official
-  `mcr.microsoft.com/playwright:v1.63.0-noble` image (which ships the browser binaries) and uploads
+  [Secrets detection](#secrets-detection)); `e2e-tests` runs Playwright in Microsoft's official
+  image (which ships the browser binaries) and uploads
   `playwright-report/` and `test-results/` as artifacts for one week. This run includes the
   `@smoke`-tagged specs, since they are part of the same suite.
 - `docker` — `build-image` (image `quay.io/buildah/stable`, with `BUILDAH_ISOLATION=chroot` and
@@ -484,24 +476,15 @@ changes. Jobs that run only on protected `main` use the `.on-main` template:
 
 The `deploy` stage's `deploy-kubernetes` applies the manifests (see
 [Containers and Kubernetes](#containers-and-kubernetes)); `smoke-kubernetes` then runs
-`E2E_BASE_URL=https://belief.kubernetes.devops.cs.ut.ee npm run smoke`. The VM jobs are **phasing out**:
-they are disabled and kept in `../ci/vm-deploy.gitlab-ci.yml`, which the pipeline does not include, so
-the SSH details below apply only if they are used again.
+`E2E_BASE_URL=https://belief.kubernetes.devops.cs.ut.ee npm run smoke`.
 Local smoke runs mock the startup posts request. Deployed runs do not mock API requests and
 check `/api/health`, posts loading, console errors, and same-origin uploaded images when present.
 These checks are read-only and never create posts or votes.
 
 Every one of these commands can be run locally as documented above.
 
-The README's coverage badge is generated by GitLab from the `unit-tests` job's parsed result on
-`main`: `https://gitlab.cs.ut.ee/devops/teams/belief/FE/badges/main/coverage.svg?job=unit-tests&min_good=50&min_acceptable=50&min_medium=50`.
-GitLab's coverage badge normally uses four color bands (good/acceptable/medium/low); passing
-`min_good=min_acceptable=min_medium=50` collapses that to effectively two colors split at the 50%
-mark (GitLab auto-corrects the lower two to 49% and 48% since each threshold must sit below the
-previous one) — green at 50%+, red below it. The same image URL can also be registered as a GitLab
-**project badge** (Settings → General → Badges → Add badge, using that URL as the "Badge image URL"
-and `https://gitlab.cs.ut.ee/devops/teams/belief/FE/-/commits/main` as the "Link") to additionally
-show it on the project's Overview page, not just in the README.
+The README's coverage badge comes from the `unit-tests` job's result on `main`. Its `min_good`,
+`min_acceptable` and `min_medium` parameters are all 50, so it is green at 50% or more and red below.
 
 When upgrading the `@playwright/test` dependency, bump the `mcr.microsoft.com/playwright:v<version>-noble`
 image tag in `../.gitlab-ci.yml` to the matching version — Playwright requires the client and the
@@ -511,112 +494,57 @@ browser image to agree.
 
 Secrets never live in the repository or in job output:
 
-- **Storage.** The deploy secrets are GitLab CI/CD variables (Settings → CI/CD → Variables):
-  `SSH_PRIVATE_KEY_B64` is protected, masked and hidden, so only protected `main` pipelines receive
-  it and GitLab replaces its value with `[MASKED]` if it is ever printed. `SSH_KNOWN_HOSTS` is a
-  file variable holding public host keys only; `SSH_DEPLOY_USER` and `FE_DEPLOY_ENABLED` are
-  protected, non-secret settings.
-- **Use.** `scripts/deploy-static.sh` decodes the key into a private temporary directory, passes it
-  to `ssh`/`scp` with `-i`, and removes it on exit through a `trap`. It never runs `set -x` or
-  prints the environment.
+- **Storage.** `KUBECONFIG` is a protected GitLab File variable (Settings → CI/CD → Variables), so
+  only protected `main` pipelines receive it. No job runs `set -x` or prints the environment.
 - **Before a commit.** The husky hook runs gitleaks on the staged changes (see
   [Run pre-commit checks](#run-pre-commit-checks)).
-- **In the pipeline.** `secrets-scan` (test stage, image `zricethezav/gitleaks:v8.30.1`,
+- **In the pipeline.** `secrets-scan` (test stage, gitleaks image,
   `needs: []` so it starts immediately) runs `gitleaks dir --redact --exit-code 1 .` over the
-  checked-out tree and fails the pipeline on any finding, so `deploy` never runs; `--redact` prints
+  checked-out tree and fails the pipeline on any finding, so the deploy never runs; `--redact` prints
   the file and rule but not the secret.
   `secret_detection` additionally feeds GitLab's security report but never fails a pipeline on its
   own.
 - **In the job logs.** `log-scan` (own `log-check` stage, after the tests and before `deploy`) runs
   `scripts/scan-job-logs.sh`: it downloads the log of every finished job in the pipeline through the
   GitLab API and runs gitleaks over them, so a secret printed in any log fails the pipeline and
-  blocks the deploy. `log-scan-final` repeats this in `.post` on `main` to cover the `deploy` and
-  `smoke-tests` logs. Logs are read as GitLab displays them, so a masked variable shows as
-  `[MASKED]` and does not trigger it; only a value printed unmasked does. It needs `LOG_SCAN_TOKEN`
-  (see the variables table below).
+  blocks the deploy. `log-scan-final` repeats this in `.post` on `main` to cover the deploy and
+  smoke logs. Logs are read as GitLab displays them, so a masked variable shows as
+  `[MASKED]` and does not trigger it; only a value printed unmasked does. It needs `LOG_SCAN_TOKEN`,
+  a project access token (Reporter, `read_api`) marked masked but not protected, so feature-branch
+  pipelines can scan too.
 
 A false positive (for example a deliberately fake password in a test) is allowed with an inline
 `gitleaks:allow` comment on that line, which both the pre-commit hook and `secrets-scan` respect.
 Use a `.gitleaksignore` fingerprint only for content that cannot carry a comment. A real leak is
 never ignored: rotate the secret first, then remove it.
 
-### Static VM deployment
-
-Deployment uses `scripts/deploy-static.sh`, without Docker or service restarts. Its only privileged
-operation is the Ansible-provisioned frontend activation helper, invoked with non-interactive sudo.
-The host is
-`belief-reddit-vm.cloud.ut.ee`. Production Angular requests use same-origin `/api`; local
-`ng serve` keeps using `http://localhost:8000`.
-
-**Before enabling deployment**, coordinate shared infrastructure prerequisites using
-[deployment ownership](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/deployment.md#deployment-ownership)
-and the [deployment checklist](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/deployment.md#deployment-checklist).
-That guide owns service topology, proxy/session integration, persistent uploads, release-directory
-permissions and activation-helper provisioning. FE never copies or changes uploads.
-
-Set these GitLab **Settings → CI/CD → Variables** for the FE project:
-
-| Variable              | Type / protection                              | Purpose                                                                                                                               |
-| --------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `SSH_PRIVATE_KEY_B64` | Variable; protected, masked and hidden         | Existing GitLab-to-VM private key, base64-encoded on one line                                                                         |
-| `SSH_KNOWN_HOSTS`     | File; protected                                | VM host-key entries verified against a trusted fingerprint                                                                            |
-| `SSH_DEPLOY_USER`     | Variable; protected                            | Set to `centos`, the provisioned VM account authorized by the public key                                                              |
-| `FE_DEPLOY_ENABLED`   | Variable; protected                            | Set to `true` only after access and directory permissions are confirmed                                                               |
-| `LOG_SCAN_TOKEN`      | Variable; masked and hidden, **not** protected | Project access token (Reporter, `read_api`) used by `log-scan` to read job logs; unprotected so feature-branch pipelines can scan too |
-
-Do not put secrets in the repository or enable `CI_DEBUG_TRACE` for deployment. The script decodes
-the key into a temporary restricted file, verifies the host with `StrictHostKeyChecking=yes`,
-and removes local temporary files on exit. It neither discovers host keys blindly nor logs the key.
-
-Build artifacts contain only browser/static files (`dist/FE/browser/`), not the Angular build's
-license metadata or any backend files. Deployment downloads that build artifact after all previous
-stages succeed, creates `/var/www/belief-releases/<pipeline-id>-<job-id>-<commit-sha>/`, uploads and extracts
-the bundle there, then runs `sudo -n /usr/local/sbin/belief-activate-frontend "$release"` to switch
-`/var/www/belief` with an atomic symlink rename after validating the release and restoring SELinux
-labels. Requests never
-see a half-copied release. Existing releases are retained for rollback; cleanup is a separate
-operator task, not a recursive deletion in the pipeline. A retry gets a new job ID and release
-directory, so an incomplete previous attempt cannot block it.
-
-The deploy job starts automatically after all earlier pipeline stages succeed for a push or
-manually launched (`web`) pipeline on the protected default branch (`main`), provided
-`FE_DEPLOY_ENABLED=true`. There is no **Play** step. The protected variable remains an explicit
-deployment opt-in and should only be enabled after access and directory permissions are confirmed.
-The public smoke job runs automatically after deployment.
-
-To deploy without a code change, enable the protected variable and use **Build → Pipelines → Run
-pipeline** on `main`; deployment and then public smoke checks start after the pipeline checks
-succeed. Protect `main` against direct pushes so push-triggered deployments are post-merge runs.
-Merge-request, feature-branch, tag, and scheduled pipelines do not include deployment jobs.
-The `production-frontend` resource group serializes deployments; also enable GitLab's
-**Prevent outdated deployment jobs** setting to prevent older pipelines replacing newer releases.
-
-A smoke failure fails the pipeline but does not automatically roll back a release. Review the
-Playwright artifacts and coordinate an atomic symlink rollback to a retained release with the
-VM owner. FE jobs never change Nginx, TLS, systemd, PostgreSQL, backend code, or persistent uploads.
-No live VM deployment is performed as part of implementing these repository changes.
-
 ## Containers and Kubernetes
 
 The frontend also runs as a container: the `Dockerfile` builds the production bundle and serves it
-with non-root Nginx on port 8080. `nginx/belief.conf` follows the VM's vhost: the same security
-headers, `/api/`, `/api/ws/` and `/uploads/` proxied to `belief-be:8000`, and the `index.html`
-fallback. Keep the two consistent when changing either.
+with non-root Nginx on port 8080. `nginx/belief.conf` holds the security headers, proxies `/api/`,
+`/api/ws/` and `/uploads/` to `belief-be:8000`, and falls back to `index.html`.
 
-The application runs at <https://belief.kubernetes.devops.cs.ut.ee>, and the pipeline deploys it. The
-static VM deployment is **phasing out**: its CI jobs are in `ci/vm-deploy.gitlab-ci.yml`, which the
-pipeline does not include, and `scripts/deploy-static.sh` stays for reference until it is removed. The whole architecture, configuration and pipeline setup are
-in the BE repo's
+The application runs at <https://belief.kubernetes.devops.cs.ut.ee>, and the pipeline deploys it. The whole
+architecture, configuration and pipeline setup are in the BE repo's
 [Containers and Kubernetes](https://gitlab.cs.ut.ee/devops/teams/belief/BE/-/blob/main/docs/dev.md#containers-and-kubernetes).
+The former VM deployment is [archived in belief-docs](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/archive/vm-deployment/README.md).
 
 **Traffic.** The Ingress in `k8s/belief-fe-deployment.yaml` sends all HTTPS traffic to the `belief-fe`
-Service, and Nginx serves the files and proxies the backend's paths. Its
+Service, and Nginx serves the files and proxies the backend's paths. Nginx redirects plain HTTP to HTTPS
+using the `X-Forwarded-Proto` header that Traefik sets. The Ingress's
 `cert-manager.io/cluster-issuer: letsencrypt-prod` annotation makes cert-manager create and renew the
 certificate in the `belief-fe-tls` Secret.
 
 **Browser caching.** Nginx sends `Cache-Control: no-cache` for `index.html` and other unhashed files, so
 browsers revalidate them and a new deploy shows at once. Build files with a content hash in their name
 are `public, max-age=31536000, immutable`. Responses from the backend get no added cache header.
+
+**Security headers.** `nginx/belief.conf` sets `Content-Security-Policy`, `X-Content-Type-Options`,
+`X-Frame-Options` and `Referrer-Policy`. `script-src` stays `'self'`, with no inline or `eval` script.
+Angular inserts component styles at runtime, so `style-src` allows `'unsafe-inline'`, and the production
+build disables critical-CSS inlining so `index.html` needs no inline code. To try a stricter policy,
+temporarily rename the header to `Content-Security-Policy-Report-Only`, deploy it and check the browser
+console through sign-in, posting, voting and live updates. There is no report collector.
 
 **Building and pushing images.** The `build-image` CI job builds the `Dockerfile` with Buildah and
 pushes to this project's GitLab registry, `registry.gitlab.cs.ut.ee/devops/teams/belief/fe`. Buildah
