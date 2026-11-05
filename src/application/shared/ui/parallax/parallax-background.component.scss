@@ -25,7 +25,44 @@
   }
 }
 
-// Without scroll-driven animations, or with reduced motion, the first scene stays as a still picture.
+.sky {
+  --parallax-shift: -4vh;
+}
+
+.ridge-far {
+  --parallax-shift: -10vh;
+}
+
+.ridge-near {
+  --parallax-shift: -22vh;
+}
+
+.pines {
+  --parallax-shift: -40vh;
+}
+
+.lake {
+  --parallax-shift: -6vh;
+}
+
+.mist {
+  --parallax-shift: -7vh;
+}
+
+// Stays close to the lake's speed, so the banks never lift off the water.
+.shore {
+  --parallax-shift: -8vh;
+}
+
+.fireflies {
+  --parallax-shift: -30vh;
+}
+
+.front-trees {
+  --parallax-shift: -40vh;
+}
+
+// With reduced motion, the first scene stays as a still picture.
 .forest {
   display: none;
 }
@@ -58,43 +95,24 @@
         animation-range: 50vh 100%;
       }
     }
+  }
+}
 
-    .sky {
-      --parallax-shift: -4vh;
-    }
+// Browsers without scroll-driven animations: the component reports the same progress from script.
+.scripted {
+  .layer {
+    transform: translateY(calc(var(--parallax-shift) * var(--scene-progress)));
+  }
 
-    .ridge-far {
-      --parallax-shift: -10vh;
-    }
+  .night {
+    --scene-progress: var(--parallax-night, 0);
+  }
 
-    .ridge-near {
-      --parallax-shift: -22vh;
-    }
+  .forest {
+    --scene-progress: var(--parallax-forest, 0);
 
-    .pines {
-      --parallax-shift: -40vh;
-    }
-
-    .lake {
-      --parallax-shift: -6vh;
-    }
-
-    .mist {
-      --parallax-shift: -7vh;
-    }
-
-    // Stays close to the lake's speed, so the banks never lift off the water.
-    .shore {
-      --parallax-shift: -8vh;
-    }
-
-    .fireflies {
-      --parallax-shift: -30vh;
-    }
-
-    .front-trees {
-      --parallax-shift: -40vh;
-    }
+    display: block;
+    opacity: var(--parallax-forest-opacity, 0);
   }
 }
 

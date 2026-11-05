@@ -477,8 +477,9 @@ The application uses a small navy/cyan palette defined as CSS custom properties 
   `public/parallax/`: a mountain night (`sky`, `ridge-far`, `ridge-near`, `pines`), then a forest lake
   (`lake`, `mist`, `shore`, `fireflies`, `front-trees`). CSS scroll-driven animations
   (`animation-timeline: scroll(root)`) move nearer layers further, and the second scene appears between
-  50vh and 70vh of scroll. Without browser support, or with reduced motion, the layers stay still. The
-  whole background is `aria-hidden`, and its images have empty `alt` text.
+  50vh and 70vh of scroll. Browsers without those animations, such as Firefox, get the same movement
+  from a scroll listener that sets the progress as CSS variables. With reduced motion, the first scene
+  stays still and the forest never appears. The whole background is `aria-hidden`, and its images have empty `alt` text.
 - `FeedIntro` shows its rows over the first scene: the heading high up, the other rows and a bouncing
   arrow lower down but above the mountain ridge. Letters fade in one at a time and the arrow appears last. Each row keeps its full
   size throughout, so the layout does not shift, and a visually hidden copy gives assistive technology
