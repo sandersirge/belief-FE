@@ -444,10 +444,16 @@ flowchart TB
     subgraph s7["smoke"]
         smoke["smoke-kubernetes"]:::mainOnly
     end
-    subgraph s8[".post"]
+    subgraph s8["release"]
+        direction TB
+        markstable["mark-stable-kubernetes<br/>after smoke passes"]:::mainOnly
+        restore["restore-stable-kubernetes<br/>after smoke fails"]:::mainOnly
+        rollback["rollback-kubernetes<br/>manual"]:::mainOnly
+    end
+    subgraph s9[".post"]
         logscanfinal["log-scan-final<br/>runs even after a failure"]:::mainOnly
     end
-    s1 --> s2 --> s3 --> s4 --> s5 --> s6 --> s7 --> s8
+    s1 --> s2 --> s3 --> s4 --> s5 --> s6 --> s7 --> s8 --> s9
     classDef mainOnly stroke-width:3px,stroke-dasharray:6 3
 ```
 
@@ -559,6 +565,21 @@ committed there is only the starting point for applying by hand.
 **Deploying from CI.** On `main`, after the image is built, `deploy-kubernetes` applies `k8s/` as the
 `cicd-serviceaccount` and waits for the rollout, and `smoke-kubernetes` runs the smoke suite against
 the public address. The protected File variable `KUBECONFIG` holds the ServiceAccount's credentials.
+
+**Going back to an earlier version.** `scripts/k8s-release.sh` keeps the last image that passed the smoke
+tests in the ConfigMap `belief-fe-release`, along with the one before it:
+
+| Situation                       | What happens                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------ |
+| The new pod never becomes ready | The old pod keeps serving, and `deploy-kubernetes` returns to the stable image |
+| The smoke tests fail            | `restore-stable-kubernetes` returns to the stable image                        |
+| The smoke tests pass            | `mark-stable-kubernetes` records the new image as stable                       |
+| A problem appears later         | Press `rollback-kubernetes` in a `main` pipeline to go back one stable version |
+
+The pipeline stays red after an automatic return, and the next merge to `main` deploys again, so fix or
+revert the code too. `rollback-kubernetes` works once, until a new version is marked stable. These jobs
+change only the image: not ConfigMaps, not data, and not the database. Lost uploads stay lost, and an older
+backend may not fit a schema that a newer one changed.
 
 **Pulling from the private registry.** Pods authenticate with a read-only deploy token: Settings →
 Repository → Deploy tokens, with the `read_registry` scope. Store it in a Kubernetes secret, referenced

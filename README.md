@@ -156,7 +156,7 @@ See [dev.md](docs/dev.md#tooling-status) for the tooling inventory and commands,
 ## CI/CD
 
 - Pipeline is defined in `.gitlab-ci.yml`.
-- Stages are `build`, `static-analysis`, `test`, `docker`, `log-check`, `deploy` and `smoke`.
+- Stages are `build`, `static-analysis`, `test`, `docker`, `log-check`, `deploy`, `smoke` and `release`.
 - Regular jobs build/check/test the FE; deployment to Kubernetes starts automatically after successful
   checks on protected `main` push/web pipelines, followed by public smoke checks.
 - See [dev.md](docs/dev.md#gitlab-cicd) for actual jobs, artifacts and badge interpretation,
