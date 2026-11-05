@@ -556,16 +556,32 @@ No live VM deployment is performed as part of implementing these repository chan
 The frontend also runs as a container: the `Dockerfile` builds the production bundle and serves it
 with non-root Nginx on port 8080. `nginx/belief.conf` follows the VM's vhost: the same security
 headers, `/api/`, `/api/ws/` and `/uploads/` proxied to `belief-be:8000`, and the `index.html`
-fallback. Keep the two consistent when changing either. Automatic Kubernetes deployment comes in a
-later week, and the static VM deployment stays in use until then.
+fallback. Keep the two consistent when changing either.
+
+The application runs at <https://belief.kubernetes.devops.cs.ut.ee>, and the pipeline deploys it. The
+static VM deployment is **phasing out**: its CI jobs are commented out, and `scripts/deploy-static.sh`
+stays for reference until it is removed. The whole architecture, configuration and pipeline setup are
+in the BE repo's
+[Containers and Kubernetes](https://gitlab.cs.ut.ee/devops/teams/belief/BE/-/blob/main/docs/dev.md#containers-and-kubernetes).
+
+**Traffic.** The Ingress in `k8s/belief-fe-deployment.yaml` sends all HTTPS traffic to the `belief-fe`
+Service, and Nginx serves the files and proxies the backend's paths. Its
+`cert-manager.io/cluster-issuer: letsencrypt-prod` annotation makes cert-manager create and renew the
+certificate in the `belief-fe-tls` Secret.
 
 **Building and pushing images.** The `build-image` CI job builds the `Dockerfile` with Buildah and
-pushes to this project's GitLab registry, `registry.gitlab.cs.ut.ee/devops/teams/belief/fe`. It runs
+pushes to this project's GitLab registry, `registry.gitlab.cs.ut.ee/devops/teams/belief/fe`. Buildah
+needs no Docker daemon or privileged container, which keeps the shared runners safe. The job runs
 automatically on `main` and is a manual button on other branches. It logs in with the per-job
 `CI_REGISTRY_USER` and `CI_REGISTRY_PASSWORD`, so no stored credential is needed.
 
 **Tagging.** Each image is tagged with the commit's short SHA and never `latest`, so a manifest always
-names one exact build. Set it in `k8s/belief-fe-deployment.yaml` in place of `TAG` before applying.
+names one exact build. The deploy job writes the tag into `k8s/belief-fe-deployment.yaml`; the tag
+committed there is only the starting point for applying by hand.
+
+**Deploying from CI.** On `main`, after the image is built, `deploy-kubernetes` applies `k8s/` as the
+`cicd-serviceaccount` and waits for the rollout, and `smoke-kubernetes` runs the smoke suite against
+the public address. The protected File variable `KUBECONFIG` holds the ServiceAccount's credentials.
 
 **Pulling from the private registry.** Pods authenticate with a read-only deploy token: Settings →
 Repository → Deploy tokens, with the `read_registry` scope. Store it in a Kubernetes secret, referenced
@@ -577,16 +593,12 @@ kubectl create secret docker-registry belief-gitlab-fe -n ns-belief-staging \
   --docker-username='<deploy token username>' --docker-password='<deploy token>'
 ```
 
-**Manifests.** `k8s/belief-fe-deployment.yaml` holds the Deployment and Service. Apply the backend first (BE repo,
-[Containers and Kubernetes](https://gitlab.cs.ut.ee/devops/teams/belief/BE/-/blob/main/docs/dev.md#containers-and-kubernetes)),
-because Nginx exits at startup until `belief-be` resolves. Then:
+**Manifests.** `k8s/belief-fe-deployment.yaml` holds the Deployment, Service and Ingress. To apply them by
+hand, apply the backend first (BE repo), because Nginx exits at startup until `belief-be` resolves. Then:
 
 ```bash
 kubectl apply -f k8s/ -n ns-belief-staging
-kubectl port-forward deployment/belief-fe -n ns-belief-staging 4444:8080
 ```
-
-Open <http://localhost:4444>. Local port 4444 is the origin the backend's `CORS_ORIGINS` allows.
 
 ## Dependency updates
 
