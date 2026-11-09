@@ -3,7 +3,7 @@
 #
 # BELIEF frontend image: builds the Angular app, then serves it with non-root Nginx,
 # which also proxies /api and /uploads to the backend (nginx/belief.conf).
-FROM docker.io/library/node:24.22.1 AS build
+FROM docker.io/library/node:24.22.2 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 # --ignore-scripts skips the Husky Git-hook setup, which has no use in an image.
