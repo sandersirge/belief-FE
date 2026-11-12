@@ -26,11 +26,19 @@ spec:
         - name: frontend
           image: registry.gitlab.cs.ut.ee/devops/teams/belief/fe:30988a30
           ports:
-            - containerPort: 8080
+            - name: http
+              containerPort: 8080
+          # Nginx answers /healthz itself, so neither probe depends on the backend.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: /
-              port: 8080
+              path: /healthz
+              port: http
             periodSeconds: 5
           resources:
             requests:
