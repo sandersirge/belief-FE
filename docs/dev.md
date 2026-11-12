@@ -566,6 +566,10 @@ committed there is only the starting point for applying by hand.
 `cicd-serviceaccount` and waits for the rollout, and `smoke-kubernetes` runs the smoke suite against
 the public address. The protected File variable `KUBECONFIG` holds the ServiceAccount's credentials.
 
+**Probes.** Nginx answers `/healthz` itself with `200 ok`, without the disk or the backend, and both the
+liveness and readiness probes use it. The backend's and database's probes are in the BE repo's
+[Containers and Kubernetes](https://gitlab.cs.ut.ee/devops/teams/belief/BE/-/blob/main/docs/dev.md#containers-and-kubernetes).
+
 **Going back to an earlier version.** `scripts/k8s-release.sh` keeps the last image that passed the smoke
 tests in the ConfigMap `belief-fe-release`, along with the one before it:
 
