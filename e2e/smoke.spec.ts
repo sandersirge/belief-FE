@@ -64,14 +64,6 @@ test.describe('smoke', { tag: '@smoke' }, () => {
         expect(imageURL.origin).toBe(new URL(baseURL!).origin);
         expect(imageURL.pathname).toMatch(/^\/uploads\//);
         const image = await request.get(imageURL.href);
-        // TODO: remove once uploads use persistent storage. They are in an emptyDir for now, so a
-        // backend deploy loses the files while the database still lists them.
-        if (image.status() === 404) {
-          const warning = `Upload missing after a backend deploy: ${imageURL.pathname}`;
-          test.info().annotations.push({ type: 'warning', description: warning });
-          console.warn(warning);
-          return;
-        }
         expect(image.status()).toBe(200);
         expect(image.headers()['content-type']).toMatch(/^image\//);
         await expect(page.locator('.post-image').first()).toBeVisible();
