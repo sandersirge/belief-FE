@@ -27,7 +27,9 @@ TypeScript.
 - **Repo structure:** Multi-repo — this repository contains the frontend only.
   - Backend: `belief-BE`
   - Shared/cross-repo docs: `belief-docs`
-  - Infrastructure/deployment: see the [shared deployment guide](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/deployment.md)
+  - Infrastructure/deployment: Kubernetes, at <https://belief.kubernetes.devops.cs.ut.ee>; see the
+    [shared deployment guide](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/deployment.md)
+    and [Containers and Kubernetes](docs/dev.md#containers-and-kubernetes)
 
 ## Local Environment
 
@@ -112,7 +114,7 @@ running and testing the result before it was committed.
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Scaffold, dependencies, tooling    | `package.json`, `angular.json`, `tsconfig*.json`, `eslint.config.mjs`, `.prettierrc`, `.husky/pre-commit` | Sander, Georg             | Generated with Claude; gitleaks hook written with Claude Code; Georg's changes assisted by Copilot                                                                                 |
 | CI/CD pipeline                     | `.gitlab-ci.yml`                                                                                          | Sander, Ralf, Georg       | Generated with Claude; teammates' changes assisted by Copilot; `secrets-scan` written with Claude Code                                                                             |
-| Containers and Kubernetes          | `Dockerfile`, `.dockerignore`, `nginx/`, `k8s/`                                                           | Sander                    | Written with Claude Code                                                                                                                                                           |
+| Containers and Kubernetes          | `Dockerfile`, `.dockerignore`, `nginx/`, `k8s/`                                                           | Sander                    | Written with Claude Code, including the week 11 Nginx `/healthz` endpoint and probes                                                                                               |
 | Application shell and routing      | `belief-shell.*`, `belief-app.ts`, `environments/`                                                        | Sander, Ralf, Georg       | Generated with Claude; Ralf's shell changes and Georg's wildcard redirect route assisted by Copilot                                                                                |
 | Posts feed, form and voting        | `context/posts/` (`domain/`, `data-access/`, `state/`, `ui/`)                                             | Georg, Sander, Ralf       | Georg's first post form and like/dislike work and Ralf's title/image and authenticated feed rewrite assisted by Copilot; Sander's restructure and validation generated with Claude |
 | Visual redesign and error toast    | `src/belief-app.scss`, `shared/ui/error-toast/`, post-form styles                                         | Sander                    | Generated with Claude from Sander's reference screenshot and written specification                                                                                                 |
@@ -136,6 +138,14 @@ signal state vs. a store library, Vitest as the unit test runner) were made by t
 laid out the trade-offs. Every command in these documents was run by the developer, and tests,
 linting, type checks and the running application were verified before committing; CI then repeats
 the checks on every push. AI output is not treated as project truth until a person has reviewed it.
+
+**Where AI did well and where it fell short.** The frontend's phase 3 changes were small: the Nginx
+`/healthz` endpoint, the probes and the stricter uploads smoke test, all written with Claude Code and
+correct on the first deploy. One shortcoming shows up here too: a Renovate MR with a green pipeline
+was nearly merged with Buildah 1.45.1, which cannot build images on the course runners, because image
+builds are a manual job on branches. Running the build by hand found it, and Buildah stays on 1.43
+until the upstream fix. The full evaluation, with examples of where AI did well and where it fell
+short, is in the [BE README](https://gitlab.cs.ut.ee/devops/teams/belief/BE#ai-usage).
 
 ## Branching & Merge Strategy
 
@@ -175,6 +185,8 @@ Git steps and naming conventions are the shared policy in
 - [x] Blocking gitleaks secret scanning in the husky hook and CI, CSP-compatible production build
       (no inline scripts or styles in `index.html`) and unknown-URL redirect to the feed
 - [x] Automatic Kubernetes deployment and deployed read-only smoke workflow configured
+- [x] Nginx `/healthz` endpoint with liveness and readiness probes; the smoke test requires uploaded
+      images, which now persist on a volume in the backend
 - [x] Matching auth/realtime backend revision verified in production (feed, account and live updates over HTTPS on Kubernetes)
 - [ ] Automated axe checks — not installed; see [accessibility](docs/conventions.md#accessibility)
 - [ ] SonarQube / SonarCloud — optional, not set up
