@@ -1,8 +1,8 @@
 // AI assistance: developed by Ralf Andreas Vendel with GitHub Copilot (auto mode, GPT-6)
-// assisting; Sander Sirge's logo glow made with Claude (Anthropic). Reviewed and tested by the
-// team. See README.md#ai-usage.
+// assisting; Sander Sirge's logo glow made with Claude (Anthropic) and signed-in initial with Claude
+// Code. Reviewed and tested by the team. See README.md#ai-usage.
 //
-import { Component, inject, output } from '@angular/core';
+import { Component, computed, inject, output } from '@angular/core';
 import { AccountDialog } from '../../../context/auth/ui/account-dialog.component';
 import { SessionStore } from '../../../context/auth/state/session-store.service';
 
@@ -17,19 +17,22 @@ import { SessionStore } from '../../../context/auth/state/session-store.service'
         #account
         type="button"
         class="account-button"
-        [attr.aria-label]="session.user() ? 'Open Account (signed in)' : 'Open Account'"
+        [class.signed-in]="session.user()"
+        [attr.aria-label]="accountLabel()"
+        [title]="accountLabel()"
         aria-haspopup="dialog"
         [attr.aria-expanded]="dialog.opened()"
         (click)="dialog.open(account)"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          @if (session.user()) {
-            <path class="signed-in-tick" d="m5 12 4 4L19 6" />
-          } @else {
+        @if (session.user(); as user) {
+          <!-- The user's initial, like an avatar: it says who is signed in, not that something is done. -->
+          <span class="account-initial" aria-hidden="true">{{ initial(user.username) }}</span>
+        } @else {
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <circle cx="12" cy="8" r="4" />
             <path d="M4 22v-3a8 8 0 0 1 16 0v3" />
-          }
-        </svg>
+          </svg>
+        }
       </button>
     </nav>
     <app-account-dialog #dialog (openedChange)="accountOpened.emit($event)" />
@@ -103,6 +106,21 @@ import { SessionStore } from '../../../context/auth/state/session-store.service'
       outline: 2px solid var(--color-accent);
       outline-offset: 2px;
     }
+    .account-button.signed-in {
+      padding: 0;
+      color: var(--color-bg);
+      background: var(--color-accent);
+      border-color: var(--color-accent);
+      border-radius: 50%;
+    }
+    .account-button.signed-in:hover {
+      filter: brightness(1.15);
+    }
+    .account-initial {
+      font-size: 1.2rem;
+      font-weight: 700;
+      line-height: 1;
+    }
     svg {
       width: 100%;
       height: 100%;
@@ -115,6 +133,22 @@ import { SessionStore } from '../../../context/auth/state/session-store.service'
 export class BeliefNavbar {
   /** Session identity also drives the restored-account icon. */
   protected readonly session = inject(SessionStore);
+  /** Says what the button opens, and who is signed in. */
+  protected readonly accountLabel = computed(() => {
+    const user = this.session.user();
+    return user
+      ? `Open Account: settings and sign out (signed in as ${user.username})`
+      : 'Open Account to sign in or create an account';
+  });
+
+  /**
+   * First character of a username, uppercased, for the signed-in avatar.
+   *
+   * @param username - The signed-in user's name.
+   */
+  protected initial(username: string): string {
+    return Array.from(username)[0]?.toUpperCase() ?? '?';
+  }
   /** Whether the account dialog currently owns the shared notification viewport. */
   readonly accountOpened = output<boolean>();
 

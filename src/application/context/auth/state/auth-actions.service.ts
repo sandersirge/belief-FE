@@ -1,5 +1,6 @@
 // AI assistance: developed by Ralf Andreas Vendel with GitHub Copilot (auto mode, GPT-6)
-// assisting, then reviewed and tested by the team. See README.md#ai-usage.
+// assisting; Sander Sirge's taken-username field error made with Claude Code (Anthropic). Reviewed
+// and tested by the team. See README.md#ai-usage.
 //
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
@@ -23,6 +24,8 @@ export class AuthActionsService {
   private readonly errorState = signal<string | null>(null);
   /** Writable signal for the latest successful account action. */
   private readonly messageState = signal<string | null>(null);
+  /** Writable signal for the username the server last rejected as already taken. */
+  private readonly takenUsernameState = signal<string | null>(null);
   private requestGeneration = 0;
   private readonly completed = new Subject<AuthActionResult>();
 
@@ -46,6 +49,11 @@ export class AuthActionsService {
   readonly error = this.errorState.asReadonly();
   /** A user-facing confirmation for the latest successful account action. */
   readonly message = this.messageState.asReadonly();
+  /**
+   * The username registration last rejected as already taken, or `null`. The form shows this next to
+   * the username field instead of as a general error, so the user sees it where they typed.
+   */
+  readonly takenUsername = this.takenUsernameState.asReadonly();
 
   /** Restore the account from the HttpOnly session cookie on service creation. */
   constructor() {
@@ -73,6 +81,7 @@ export class AuthActionsService {
       'Could not create your account. Please try again.',
       'Your account is ready.',
       'register',
+      username,
     );
   }
 
@@ -136,13 +145,20 @@ export class AuthActionsService {
   clearFeedback(): void {
     this.errorState.set(null);
     this.messageState.set(null);
+    this.takenUsernameState.set(null);
   }
 
+  /**
+   * Run a login or registration request.
+   *
+   * @param username - For registration, the requested name, so a 409 is shown on its field.
+   */
   private runUserRequest(
     request: () => ReturnType<AuthDataAccessService['login']>,
     error: string,
     message: string,
     action: AuthAction,
+    username?: string,
   ): void {
     const generation = this.beginRequest();
     request().subscribe({
@@ -153,6 +169,17 @@ export class AuthActionsService {
       },
       error: (failure: unknown) => {
         if (generation !== this.requestGeneration) return;
+        if (
+          action === 'register' &&
+          username !== undefined &&
+          failure instanceof HttpErrorResponse &&
+          failure.status === 409
+        ) {
+          this.session.markReady();
+          this.loadingState.set(false);
+          this.takenUsernameState.set(username);
+          return;
+        }
         this.failRequest(credentialError(failure, action, error));
       },
     });

@@ -165,7 +165,10 @@ describe('AuthActionsService', () => {
     httpMock
       .expectOne(`${authUrl}/register`)
       .flush({ detail: '<script>unsafe()</script>' }, { status: 409, statusText: 'Conflict' });
-    expect(service.error()).toContain('already taken');
+    // A taken name is a field error shown on the username input, not a general error.
+    expect(service.takenUsername()).toBe('ada');
+    expect(service.error()).toBeNull();
+    expect(service.loading()).toBe(false);
     service.register('ada', 'weak');
     httpMock
       .expectOne(`${authUrl}/register`)

@@ -67,7 +67,10 @@ describe('BeliefShell', () => {
     vi.advanceTimersByTime(SPLASH_MIN_DURATION_MS);
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;
-    expect(root.querySelector('.signed-in-tick')).not.toBeNull();
+    expect(root.querySelector('.account-initial')?.textContent).toBe('A');
+    expect(root.querySelector('.account-button')?.getAttribute('aria-label')).toBe(
+      'Open Account: settings and sign out (signed in as ada)',
+    );
     const dialog = root.querySelector('dialog')!;
     Object.defineProperty(dialog, 'showModal', { value: vi.fn() });
     Object.defineProperty(dialog, 'close', { value: vi.fn() });
@@ -87,8 +90,11 @@ describe('BeliefShell', () => {
     http.expectOne(`${url}/logout`).flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
     expect(root.querySelector('app-auth-panel')).toBeNull();
-    expect(root.querySelector('.signed-in-tick')).toBeNull();
+    expect(root.querySelector('.account-initial')).toBeNull();
     expect(root.querySelector('.account-button circle')).not.toBeNull();
+    expect(root.querySelector('.account-button')?.getAttribute('aria-label')).toBe(
+      'Open Account to sign in or create an account',
+    );
     expect(root.querySelector('dialog app-notification-viewport')).toBeNull();
     expect(root.querySelector('app-notification-viewport')?.textContent).toContain(
       'You are logged out.',
