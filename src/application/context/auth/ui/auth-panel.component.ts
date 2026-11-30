@@ -1,8 +1,8 @@
 // AI assistance: developed by Ralf Andreas Vendel with GitHub Copilot (auto mode, GPT-6)
-// assisting; Sander Sirge's requirement checklists made with Claude (Anthropic). Reviewed and
-// tested by the team. See README.md#ai-usage.
+// assisting; Sander Sirge's requirement checklists made with Claude (Anthropic) and taken-username
+// field error with Claude Code. Reviewed and tested by the team. See README.md#ai-usage.
 //
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthActionsService } from '../state/auth-actions.service';
@@ -53,6 +53,11 @@ export class AuthPanel {
   /** Live password value driving its checklist. */
   protected readonly passwordValue = toSignal(this.credentials.controls.password.valueChanges, {
     initialValue: '',
+  });
+  /** Whether registration rejected the name still in the field; editing it hides the error. */
+  protected readonly usernameTaken = computed(() => {
+    const taken = this.auth.takenUsername();
+    return this.mode() === 'register' && taken !== null && taken === this.usernameValue().trim();
   });
 
   /**

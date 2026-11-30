@@ -92,9 +92,21 @@
         type="text"
         autocomplete="username"
         formControlName="username"
-        [attr.aria-describedby]="mode() === 'register' ? 'username-policy' : null"
+        [attr.aria-describedby]="
+          mode() === 'register'
+            ? usernameTaken()
+              ? 'username-taken username-policy'
+              : 'username-policy'
+            : null
+        "
+        [attr.aria-invalid]="usernameTaken() || null"
         required
       />
+      @if (usernameTaken()) {
+        <p id="username-taken" class="field-error" role="alert">
+          That username is already taken. Please choose another.
+        </p>
+      }
       @if (mode() === 'register') {
         <app-requirement-checklist
           listId="username-policy"

@@ -195,6 +195,40 @@ describe('AuthPanel', () => {
       .flush({ detail: 'Invalid credentials' }, { status: 401, statusText: 'Unauthorized' });
   });
 
+  it('shows a taken username next to its field until the name is edited', () => {
+    const fixture = TestBed.createComponent(AuthPanel);
+    httpMock = TestBed.inject(HttpTestingController);
+    httpMock
+      .expectOne(`${authUrl}/me`)
+      .flush({ detail: 'Authentication required' }, { status: 401, statusText: 'Unauthorized' });
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.auth-actions button:nth-of-type(2)').click();
+    fixture.detectChanges();
+    const username: HTMLInputElement = fixture.nativeElement.querySelector('#auth-username');
+    const password: HTMLInputElement = fixture.nativeElement.querySelector('#auth-password');
+    username.value = 'ada_123';
+    username.dispatchEvent(new Event('input'));
+    password.value = 'Strong1!pass';
+    password.dispatchEvent(new Event('input'));
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
+    httpMock
+      .expectOne(`${authUrl}/register`)
+      .flush({ detail: 'Conflict' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+
+    const error: HTMLElement = fixture.nativeElement.querySelector('#username-taken');
+    expect(error.textContent).toContain('already taken');
+    expect(error.getAttribute('role')).toBe('alert');
+    expect(username.getAttribute('aria-invalid')).toBe('true');
+    expect(username.getAttribute('aria-describedby')).toContain('username-taken');
+
+    username.value = 'ada_124';
+    username.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#username-taken')).toBeNull();
+    expect(username.getAttribute('aria-invalid')).toBeNull();
+  });
+
   it('applies the same password policy to replacement passwords, not current passwords', () => {
     const fixture = TestBed.createComponent(AuthPanel);
     httpMock = TestBed.inject(HttpTestingController);

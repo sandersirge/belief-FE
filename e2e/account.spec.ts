@@ -51,7 +51,7 @@ async function signIn(page: Page, register = false): Promise<void> {
   await expect(
     page.getByText(register ? 'Your account is ready.' : 'You are logged in.', { exact: true }),
   ).toBeVisible();
-  await expect(page.locator('.account-button .signed-in-tick')).toBeVisible();
+  await expect(page.locator('.account-button .account-initial')).toBeVisible();
 }
 
 /** WCAG relative-luminance contrast for browser-computed opaque RGB colors. */
@@ -194,7 +194,7 @@ test.describe('account modal and shared notifications', () => {
     await page.getByRole('button', { name: 'Log out', exact: true }).click();
     await expect(page.getByRole('dialog')).not.toBeVisible();
     await expect(page.getByText('You are logged out.', { exact: true })).toBeVisible();
-    await expect(page.locator('.account-button .signed-in-tick')).toHaveCount(0);
+    await expect(page.locator('.account-button .account-initial')).toHaveCount(0);
     await expect(page.getByText(notice, { exact: true })).toBeVisible();
     expect(logs).toContain('[posts realtime] connected');
     await expect(page.locator('main')).not.toContainText('Live updates');
@@ -220,7 +220,7 @@ test.describe('account modal and shared notifications', () => {
     await page.locator('form').getByRole('button', { name: 'Change password' }).click();
     await expect(page.getByRole('dialog')).not.toBeVisible();
     await expect(page.getByText('Your password has been changed.', { exact: true })).toBeVisible();
-    await expect(page.locator('.account-button .signed-in-tick')).toBeVisible();
+    await expect(page.locator('.account-button .account-initial')).toBeVisible();
     await page.getByRole('button', { name: 'Open Account' }).click();
     await expect(page.getByRole('button', { name: 'Log out', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Change password', exact: true }).click();
@@ -278,7 +278,7 @@ test.describe('account modal and shared notifications', () => {
     await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
       'Username or password is incorrect.',
     );
-    await expect(page.locator('.account-button .signed-in-tick')).toHaveCount(0);
+    await expect(page.locator('.account-button .account-initial')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Register', exact: true }).click();
     await page.getByLabel('Username', { exact: true }).fill('ada');
@@ -298,7 +298,7 @@ test.describe('account modal and shared notifications', () => {
     await page.locator('form').getByRole('button', { name: 'Create account', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.getByRole('dialog').getByRole('alert').last()).toContainText('already taken');
-    await expect(page.locator('.account-button .signed-in-tick')).toHaveCount(0);
+    await expect(page.locator('.account-button .account-initial')).toHaveCount(0);
   });
 
   test('does not repeat a dismissed notice on reconnect and distinguishes failed logout from expiry', async ({
@@ -333,7 +333,7 @@ test.describe('account modal and shared notifications', () => {
     await page.getByRole('button', { name: 'Log out', exact: true }).click();
     await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Could not log out');
     await expect(page.getByRole('dialog')).toBeVisible();
-    await expect(page.locator('.account-button .signed-in-tick')).toBeVisible();
+    await expect(page.locator('.account-button .account-initial')).toBeVisible();
     await expect(page.getByText('Signed in as ada')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Log out', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Close account dialog' }).click();
@@ -361,7 +361,7 @@ test.describe('account modal and shared notifications', () => {
     await expect(
       page.locator('form').getByRole('button', { name: 'Log in', exact: true }),
     ).toBeVisible();
-    await expect(page.locator('.account-button .signed-in-tick')).toHaveCount(0);
+    await expect(page.locator('.account-button .account-initial')).toHaveCount(0);
     await expect(page.getByText(notice, { exact: true })).toBeVisible();
   });
 

@@ -98,7 +98,7 @@ async function logIn(page: Page, username = 'ada'): Promise<void> {
   await page.locator('.auth-panel form').getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
   await expect(page.getByText('You are logged in.', { exact: true })).toBeVisible();
-  await expect(page.locator('.account-button .signed-in-tick')).toBeVisible();
+  await expect(page.locator('.account-button .account-initial')).toBeVisible();
 }
 
 /** Intercepts `GET {BACKEND_ORIGIN}/posts` and returns `posts` as the JSON body. */
