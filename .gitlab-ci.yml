@@ -159,7 +159,7 @@ log-scan-final:
 .kubernetes:
   extends: .on-main
   image:
-    name: alpine/k8s:1.37.2
+    name: alpine/k8s:1.37.3
     entrypoint: ['']
   dependencies: []
   variables:
