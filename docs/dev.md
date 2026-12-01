@@ -435,25 +435,28 @@ flowchart TB
     subgraph s4["docker"]
         image["build-image<br/>manual on other branches"]
     end
-    subgraph s5["log-check"]
+    subgraph s5["validate"]
+        helm["validate-fe-helm"]:::mainOnly
+    end
+    subgraph s6["log-check"]
         logscan["log-scan"]
     end
-    subgraph s6["deploy"]
+    subgraph s7["deploy"]
         deploy["deploy-kubernetes"]:::mainOnly
     end
-    subgraph s7["smoke"]
+    subgraph s8["smoke"]
         smoke["smoke-kubernetes"]:::mainOnly
     end
-    subgraph s8["release"]
-        direction TB
-        markstable["mark-stable-kubernetes<br/>after smoke passes"]:::mainOnly
-        restore["restore-stable-kubernetes<br/>after smoke fails"]:::mainOnly
+    subgraph s8b["production"]
+        prod["deploy-production-kubernetes<br/>manual"]:::mainOnly
+    end
+    subgraph s9["release"]
         rollback["rollback-kubernetes<br/>manual"]:::mainOnly
     end
-    subgraph s9[".post"]
+    subgraph s10[".post"]
         logscanfinal["log-scan-final<br/>runs even after a failure"]:::mainOnly
     end
-    s1 --> s2 --> s3 --> s4 --> s5 --> s6 --> s7 --> s8 --> s9
+    s1 --> s2 --> s3 --> s4 --> s5 --> s6 --> s7 --> s8 --> s8b --> s9 --> s10
     classDef mainOnly stroke-width:3px,stroke-dasharray:6 3
 ```
 
@@ -535,8 +538,8 @@ architecture, configuration and pipeline setup are in the BE repo's
 [Containers and Kubernetes](https://gitlab.cs.ut.ee/devops/teams/belief/BE/-/blob/main/docs/dev.md#containers-and-kubernetes).
 The former VM deployment is [archived in belief-docs](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/archive/vm-deployment/README.md).
 
-**Traffic.** The Ingress in `k8s/belief-fe-deployment.yaml` sends all HTTPS traffic to the `belief-fe`
-Service, and Nginx serves the files and proxies the backend's paths. Nginx redirects plain HTTP to HTTPS
+**Traffic.** The Helm-rendered Ingress sends all HTTPS traffic to the `belief-fe` Service, and Nginx serves
+the files and proxies the backend's paths. Nginx redirects plain HTTP to HTTPS
 using the `X-Forwarded-Proto` header that Traefik sets. The Ingress's
 `cert-manager.io/cluster-issuer: letsencrypt-prod` annotation makes cert-manager create and renew the
 certificate in the `belief-fe-tls` Secret.
@@ -559,31 +562,37 @@ automatically on `main` and is a manual button on other branches. It logs in wit
 `CI_REGISTRY_USER` and `CI_REGISTRY_PASSWORD`, so no stored credential is needed.
 
 **Tagging.** Each image is tagged with the commit's short SHA and never `latest`, so a manifest always
-names one exact build. The deploy job writes the tag into `k8s/belief-fe-deployment.yaml`; the tag
-committed there is only the starting point for applying by hand.
+names one exact build. The deploy jobs pass the same tag to Helm with `--set image.tag=$CI_COMMIT_SHORT_SHA`;
+production never rebuilds the image.
 
-**Deploying from CI.** On `main`, after the image is built, `deploy-kubernetes` applies `k8s/` as the
-`cicd-serviceaccount` and waits for the rollout, and `smoke-kubernetes` runs the smoke suite against
-the public address. The protected File variable `KUBECONFIG` holds the ServiceAccount's credentials.
+**Helm chart.** `helm/belief-fe/` packages the Deployment, Service and Ingress for both environments.
+Shared settings live in `values.yaml`; `values-staging.yaml` sets `ns-belief-staging` and
+`belief.kubernetes.devops.cs.ut.ee`, while `values-prod.yaml` sets `ns-belief-prod`, two replicas and
+`belief-prod.kubernetes.devops.cs.ut.ee`. `validate-fe-helm` lints and renders both configurations on every push,
+then checks them with kubeconform and scans deprecated APIs with Pluto. It has no build or cluster dependency.
+
+**Deploying from CI.** `deploy-kubernetes` upgrades staging automatically after the image build and waits
+for the rollout. `smoke-kubernetes` then checks the staging hostname. `deploy-production-kubernetes` is
+manual and requires both staging jobs to succeed. It uses the production environment scope and protected
+production `KUBECONFIG`; the chart never receives secrets as Helm values. The production backend must be deployed
+first, because frontend Nginx resolves `belief-be:8000` during startup and `/api` traffic has no separate
+frontend-side backend address.
+
+**Automatic rollback.** Existing Helm releases deploy with `--rollback-on-failure --wait --timeout 5m`.
+On the first staging or production install, that flag is omitted so a failed install cannot uninstall existing
+resources during initial ownership transfer. Deployments use `--take-ownership --force-conflicts`. A timeout or
+readiness failure leaves the pipeline job failed and returns an existing release to its previous revision.
+The manual `rollback-kubernetes` job runs `helm rollback belief-fe 0` for an explicit operator rollback.
 
 **Probes.** Nginx answers `/healthz` itself with `200 ok`, without the disk or the backend, and both the
 liveness and readiness probes use it. The backend's and database's probes are in the BE repo's
 [Containers and Kubernetes](https://gitlab.cs.ut.ee/devops/teams/belief/BE/-/blob/main/docs/dev.md#containers-and-kubernetes).
 
-**Going back to an earlier version.** `scripts/k8s-release.sh` keeps the last image that passed the smoke
-tests in the ConfigMap `belief-fe-release`, along with the one before it:
-
-| Situation                       | What happens                                                                   |
-| ------------------------------- | ------------------------------------------------------------------------------ |
-| The new pod never becomes ready | The old pod keeps serving, and `deploy-kubernetes` returns to the stable image |
-| The smoke tests fail            | `restore-stable-kubernetes` returns to the stable image                        |
-| The smoke tests pass            | `mark-stable-kubernetes` records the new image as stable                       |
-| A problem appears later         | Press `rollback-kubernetes` in a `main` pipeline to go back one stable version |
-
-The pipeline stays red after an automatic return, and the next merge to `main` deploys again, so fix or
-revert the code too. `rollback-kubernetes` works once, until a new version is marked stable. These jobs
-change only the image: not ConfigMaps, not data, and not the database. Lost uploads stay lost, and an older
-backend may not fit a schema that a newer one changed.
+**Going back to an earlier version.** Helm stores each successful revision as release history. If the
+staging or production upgrade fails readiness or its wait timeout, `--rollback-on-failure` restores the
+preceding revision and the job remains failed. A later application problem can use the manual
+`rollback-kubernetes` job. Helm rollback does not undo database migrations or external data changes;
+application deployments and schema migrations therefore need separate operational approval.
 
 **Pulling from the private registry.** Pods authenticate with a read-only deploy token: Settings →
 Repository → Deploy tokens, with the `read_registry` scope. Store it in a Kubernetes secret, referenced
@@ -595,12 +604,8 @@ kubectl create secret docker-registry belief-gitlab-fe -n ns-belief-staging \
   --docker-username='<deploy token username>' --docker-password='<deploy token>'
 ```
 
-**Manifests.** `k8s/belief-fe-deployment.yaml` holds the Deployment, Service and Ingress. To apply them by
-hand, apply the backend first (BE repo), because Nginx exits at startup until `belief-be` resolves. Then:
-
-```bash
-kubectl apply -f k8s/ -n ns-belief-staging
-```
+**Manifests.** Kubernetes resources are maintained only in `helm/belief-fe/templates/`. Deploy through the
+Helm pipeline; apply the backend first (BE repo), because Nginx exits at startup until `belief-be` resolves.
 
 ## Dependency updates
 

@@ -114,7 +114,7 @@ running and testing the result before it was committed.
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Scaffold, dependencies, tooling    | `package.json`, `angular.json`, `tsconfig*.json`, `eslint.config.mjs`, `.prettierrc`, `.husky/pre-commit` | Sander, Georg             | Generated with Claude; gitleaks hook written with Claude Code; Georg's changes assisted by Copilot                                                                                 |
 | CI/CD pipeline                     | `.gitlab-ci.yml`                                                                                          | Sander, Ralf, Georg       | Generated with Claude; teammates' changes assisted by Copilot; `secrets-scan` written with Claude Code                                                                             |
-| Containers and Kubernetes          | `Dockerfile`, `.dockerignore`, `nginx/`, `k8s/`                                                           | Sander                    | Written with Claude Code, including the week 11 Nginx `/healthz` endpoint and probes                                                                                               |
+| Containers and Kubernetes          | `Dockerfile`, `.dockerignore`, `nginx/`, `k8s/`, `helm/belief-fe/`                                        | Sander, Georg             | Written with Claude Code and GitHub Copilot, including the week 11 Nginx `/healthz` endpoint and week 13 Helm chart/prod deployment                                                |
 | Application shell and routing      | `belief-shell.*`, `belief-app.ts`, `environments/`                                                        | Sander, Ralf, Georg       | Generated with Claude; Ralf's shell changes and Georg's wildcard redirect route assisted by Copilot                                                                                |
 | Posts feed, form and voting        | `context/posts/` (`domain/`, `data-access/`, `state/`, `ui/`)                                             | Georg, Sander, Ralf       | Georg's first post form and like/dislike work and Ralf's title/image and authenticated feed rewrite assisted by Copilot; Sander's restructure and validation generated with Claude |
 | Visual redesign and error toast    | `src/belief-app.scss`, `shared/ui/error-toast/`, post-form styles                                         | Sander                    | Generated with Claude from Sander's reference screenshot and written specification                                                                                                 |
@@ -166,9 +166,10 @@ See [dev.md](docs/dev.md#tooling-status) for the tooling inventory and commands,
 ## CI/CD
 
 - Pipeline is defined in `.gitlab-ci.yml`.
-- Stages are `build`, `static-analysis`, `test`, `docker`, `log-check`, `deploy`, `smoke` and `release`.
-- Regular jobs build/check/test the FE; deployment to Kubernetes starts automatically after successful
-  checks on protected `main` push/web pipelines, followed by public smoke checks.
+- Stages are `build`, `static-analysis`, `test`, `docker`, `validate`, `log-check`, `deploy`, `smoke`, `production` and `release`.
+- Regular jobs build/check/test the FE; `validate-fe-helm` renders and lints the staging and production chart independently of image builds.
+  Staging deployment starts automatically on protected `main` after validation and the image build, followed by smoke checks. Production deployment is manual and requires both staging jobs to succeed.
+  Helm chart changes trigger the main release pipeline.
 - See [dev.md](docs/dev.md#gitlab-cicd) for actual jobs, artifacts and badge interpretation,
   and [Containers and Kubernetes](docs/dev.md#containers-and-kubernetes) for the deployment.
 
