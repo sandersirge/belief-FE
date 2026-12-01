@@ -9,3 +9,6 @@ documentation
 node_modules
 package-lock.json
 
+# Helm Go templates use syntax that Prettier would rewrite incorrectly.
+helm/belief-fe/templates/
+

@@ -1,0 +1,7 @@
+# AI assistance: written with GitHub Copilot (auto mode, GPT-6); reviewed and tested by the developer.
+
+apiVersion: v2
+name: belief-fe
+description: BELIEF frontend, served by Nginx
+version: 1.0.0
+appVersion: '1.0.0'

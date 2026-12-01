@@ -18,9 +18,11 @@ stages:
   - static-analysis
   - test
   - docker
+  - validate
   - log-check
   - deploy
   - smoke
+  - production
   - release
 
 include:
@@ -51,9 +53,16 @@ include:
         - tsconfig.app.json
         - Dockerfile
         - .dockerignore
-        - k8s/**/*
-        - scripts/**/*
+        - helm/**/*
         - .gitlab-ci.yml
+
+.helm4:
+  before_script:
+    - apk add --no-cache curl bash tar
+    - curl -fsSLo /tmp/helm.tar.gz https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz
+    - echo 'd1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983  /tmp/helm.tar.gz' | sha256sum -c -
+    - tar -zxvf /tmp/helm.tar.gz -C /tmp
+    - install -m 0755 /tmp/linux-amd64/helm /usr/local/bin/helm
 
 .node:
   image: node:24.22.3
@@ -178,21 +187,42 @@ log-scan-final:
   stage: .post
   when: always
 
-# Shared by the jobs that change the cluster: on main only, one at a time, as the cicd-serviceaccount.
+# Shared by jobs that change the cluster. Helm 4 is installed explicitly so the pipeline does not
+# depend on whichever Helm binary happens to be in the base image.
 .kubernetes:
-  extends: .on-main-release
+  extends:
+    - .helm4
+    - .on-main-release
   image:
     name: alpine/k8s:1.37.3
     entrypoint: ['']
   dependencies: []
-  variables:
-    K8S_NAMESPACE: ns-belief-staging
-    K8S_APP: belief-fe
-    K8S_CONTAINER: frontend
   resource_group: kubernetes
 
-# Deploys this pipeline's image, and returns to the stable one if the rollout fails. Needs the protected
-# File variable KUBECONFIG, holding the ServiceAccount's kubeconfig (docs/dev.md#containers-and-kubernetes).
+validate-fe-helm:
+  extends: .helm4
+  image:
+    name: alpine/k8s:1.37.3
+    entrypoint: ['']
+  stage: validate
+  dependencies: []
+  before_script:
+    - !reference [.helm4, before_script]
+    - curl -fsSLo /tmp/kubeconform.tgz https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz
+    - tar -zxvf /tmp/kubeconform.tgz -C /usr/local/bin kubeconform
+    - curl -fsSLo /tmp/pluto.tgz https://github.com/FairwindsOps/pluto/releases/download/v5.21.8/pluto_5.21.8_linux_amd64.tar.gz
+    - tar -zxvf /tmp/pluto.tgz -C /usr/local/bin pluto
+  script:
+    - helm lint helm/belief-fe -f helm/belief-fe/values-staging.yaml --set image.tag=$CI_COMMIT_SHORT_SHA
+    - helm lint helm/belief-fe -f helm/belief-fe/values-prod.yaml --set image.tag=$CI_COMMIT_SHORT_SHA
+    - mkdir -p /tmp/belief-fe-manifests
+    - helm template belief-fe helm/belief-fe -f helm/belief-fe/values-staging.yaml --set image.tag=$CI_COMMIT_SHORT_SHA --namespace ns-belief-staging > /tmp/belief-fe-manifests/staging.yaml
+    - helm template belief-fe helm/belief-fe -f helm/belief-fe/values-prod.yaml --set image.tag=$CI_COMMIT_SHORT_SHA --namespace ns-belief-prod > /tmp/belief-fe-manifests/prod.yaml
+    - kubeconform -strict -summary -ignore-missing-schemas /tmp/belief-fe-manifests/staging.yaml /tmp/belief-fe-manifests/prod.yaml
+    - pluto detect-files -d /tmp/belief-fe-manifests -o yaml
+
+# Deploy the exact image already built by this pipeline. Helm 4 rolls back the previous revision if
+# the upgrade, rollout, probe or wait timeout fails.
 deploy-kubernetes:
   extends: .kubernetes
   stage: deploy
@@ -201,13 +231,20 @@ deploy-kubernetes:
     url: https://belief.kubernetes.devops.cs.ut.ee
   script:
     - |
-      : "${KUBECONFIG:?Set KUBECONFIG as a protected GitLab File variable}"
-      sed -i "s#image: $CI_REGISTRY_IMAGE:.*#image: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA#" k8s/belief-fe-deployment.yaml
-      kubectl apply -f k8s/ -n "$K8S_NAMESPACE"
-      kubectl rollout status deployment/belief-fe -n "$K8S_NAMESPACE" --timeout=180s || {
-        sh scripts/k8s-release.sh restore
-        exit 1
-      }
+      : "${KUBECONFIG:?Set KUBECONFIG as a protected GitLab staging File variable}"
+      rollback_option=""
+      if helm status belief-fe --namespace ns-belief-staging >/dev/null 2>&1; then
+        rollback_option="--rollback-on-failure"
+      fi
+      helm upgrade --install belief-fe ./helm/belief-fe \
+        -f helm/belief-fe/values-staging.yaml \
+        --set image.tag=$CI_COMMIT_SHORT_SHA \
+        --namespace ns-belief-staging \
+        --take-ownership \
+        --force-conflicts \
+        $rollback_option \
+        --wait \
+        --timeout 5m
 
 smoke-kubernetes:
   extends:
@@ -215,31 +252,44 @@ smoke-kubernetes:
     - .on-main-release
   stage: smoke
   dependencies: []
+  needs:
+    - job: deploy-kubernetes
+      artifacts: false
   script:
     - E2E_BASE_URL="https://belief.kubernetes.devops.cs.ut.ee" npm run smoke
 
-# Records this image as the one to return to, once the smoke tests have passed.
-mark-stable-kubernetes:
+# Production requires successful staging deployment and smoke tests. It uses the same commit-SHA
+# tag and never rebuilds the image.
+deploy-production-kubernetes:
   extends: .kubernetes
-  stage: release
+  stage: production
   needs:
+    - job: deploy-kubernetes
+      artifacts: false
     - job: smoke-kubernetes
       artifacts: false
+  environment:
+    name: production
+    url: https://belief-prod.kubernetes.devops.cs.ut.ee
+  when: manual
   script:
-    - sh scripts/k8s-release.sh mark-stable
+    - |
+      : "${KUBECONFIG:?Set KUBECONFIG as a protected GitLab production File variable}"
+      rollback_option=""
+      if helm status belief-fe --namespace ns-belief-prod >/dev/null 2>&1; then
+        rollback_option="--rollback-on-failure"
+      fi
+      helm upgrade --install belief-fe ./helm/belief-fe \
+        -f helm/belief-fe/values-prod.yaml \
+        --set image.tag=$CI_COMMIT_SHORT_SHA \
+        --namespace ns-belief-prod \
+        --take-ownership \
+        --force-conflicts \
+        $rollback_option \
+        --wait \
+        --timeout 5m
 
-# Returns to the last stable image when the smoke tests fail. A failed rollout is handled by the deploy job.
-restore-stable-kubernetes:
-  extends: .kubernetes
-  stage: release
-  needs:
-    - job: smoke-kubernetes
-      artifacts: false
-  when: on_failure
-  script:
-    - sh scripts/k8s-release.sh restore
-
-# Button for going back one stable version, when a problem appears after the smoke tests passed.
+# Deliberate operator-triggered rollback to the preceding Helm revision.
 rollback-kubernetes:
   extends: .kubernetes
   stage: release
@@ -248,5 +298,8 @@ rollback-kubernetes:
   rules:
     - !reference [.on-main, rules]
   when: manual
+  variables:
+    K8S_NAMESPACE: ns-belief-staging
   script:
-    - sh scripts/k8s-release.sh rollback
+    - ': "${KUBECONFIG:?Set KUBECONFIG as a protected GitLab staging File variable}"'
+    - helm rollback belief-fe 0 --namespace "$K8S_NAMESPACE" --wait --timeout 5m

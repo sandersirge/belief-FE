@@ -1,0 +1,27 @@
+# AI assistance: written with GitHub Copilot (auto mode, GPT-6); reviewed and tested by the developer.
+
+image:
+  repository: registry.gitlab.cs.ut.ee/devops/teams/belief/fe
+  tag: ''
+  pullSecret: belief-gitlab-fe
+
+frontend:
+  replicaCount: 1
+  port: 8080
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+  minReadySeconds: 5
+  preStopSleepSeconds: 5
+  terminationGracePeriodSeconds: 30
+
+ingress:
+  host: ''
+  tlsSecret: belief-fe-tls
