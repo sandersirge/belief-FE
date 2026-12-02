@@ -1,4 +1,4 @@
-# AI assistance: written with GitHub Copilot (auto mode, GPT-6); reviewed and tested by the developer.
+# AI assistance: written with GitHub Copilot (auto mode, GPT-6); H5 topology spread added with Copilot; reviewed and tested by the developer.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -22,6 +22,15 @@ spec:
         app: {{ .Release.Name }}
     spec:
       terminationGracePeriodSeconds: {{ .Values.frontend.terminationGracePeriodSeconds }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: {{ .Release.Name }}
+          matchLabelKeys:
+            - pod-template-hash
       imagePullSecrets:
         - name: {{ .Values.image.pullSecret }}
       containers:

@@ -1,7 +1,7 @@
-# AI assistance: written with GitHub Copilot (auto mode, GPT-6); reviewed and tested by the developer.
+# AI assistance: updated for H5 staging HA with GitHub Copilot (auto mode, GPT-6); reviewed and tested by the developer.
 
 frontend:
-  replicaCount: 1
+  replicaCount: 2
 
 ingress:
   host: belief.kubernetes.devops.cs.ut.ee
