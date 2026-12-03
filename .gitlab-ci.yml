@@ -1,7 +1,9 @@
 # AI assistance: pipeline first generated with Claude (Anthropic); Ralf Andreas Vendel's and
 # Georg Lumila's changes were made with GitHub Copilot (auto mode, GPT-6) assisting; the
 # secrets-scan and log-scan jobs (Oct 2026), and the Kubernetes jobs and shared templates
-# (Nov 2026), were written with Claude Code. Reviewed and run by the team; see README.md#ai-usage.
+# (Nov 2026), were written with Claude Code; the stage layout and job names shared with the BE
+# pipeline, smoke-production, restore-staging and rollback-production by Sander Sirge with GitHub
+# Copilot (Claude Opus 5.5, Dec 2026). Reviewed and run by the team; see README.md#ai-usage.
 #
 # The former VM jobs are archived in belief-docs (docs/archive/vm-deployment).
 #
@@ -13,17 +15,18 @@
 # Note that environment variables can be set in several places
 # See https://docs.gitlab.com/ci/variables/#cicd-variable-precedence
 
+# The same stages and job names as the BE pipeline: each environment's deploy and smoke test share a
+# stage, and the last log scan has its own stage at the end.
 stages:
   - build
   - static-analysis
   - test
   - docker
-  - validate
   - log-check
-  - deploy
-  - smoke
+  - staging
   - production
   - release
+  - post-log-check
 
 include:
   - template: Security/SAST.gitlab-ci.yml
@@ -184,7 +187,7 @@ log-scan-final:
   extends:
     - .log-scan
     - .on-main
-  stage: .post
+  stage: post-log-check
   when: always
 
 # Shared by jobs that change the cluster. Helm 4 is installed explicitly so the pipeline does not
@@ -199,12 +202,14 @@ log-scan-final:
   dependencies: []
   resource_group: kubernetes
 
-validate-fe-helm:
+# Lints and validates the chart as rendered for staging and production, on every push (branches too),
+# so a broken chart fails before review. Deploys are in later stages, so a failure here means no deploy.
+validate-helm:
   extends: .helm4
   image:
     name: alpine/k8s:1.37.3
     entrypoint: ['']
-  stage: validate
+  stage: static-analysis
   dependencies: []
   before_script:
     - !reference [.helm4, before_script]
@@ -223,9 +228,9 @@ validate-fe-helm:
 
 # Deploy the exact image already built by this pipeline. Helm 4 rolls back the previous revision if
 # the upgrade, rollout, probe or wait timeout fails.
-deploy-kubernetes:
+deploy-staging:
   extends: .kubernetes
-  stage: deploy
+  stage: staging
   environment:
     name: staging
     url: https://belief.kubernetes.devops.cs.ut.ee
@@ -246,27 +251,28 @@ deploy-kubernetes:
         --wait \
         --timeout 5m
 
-smoke-kubernetes:
+# Read-only Playwright @smoke suite (e2e/smoke.spec.ts) against staging once deploy-staging has finished.
+smoke-staging:
   extends:
     - .playwright
     - .on-main-release
-  stage: smoke
+  stage: staging
   dependencies: []
   needs:
-    - job: deploy-kubernetes
+    - job: deploy-staging
       artifacts: false
   script:
     - E2E_BASE_URL="https://belief.kubernetes.devops.cs.ut.ee" npm run smoke
 
 # Production requires successful staging deployment and smoke tests. It uses the same commit-SHA
 # tag and never rebuilds the image.
-deploy-production-kubernetes:
+deploy-production:
   extends: .kubernetes
   stage: production
   needs:
-    - job: deploy-kubernetes
+    - job: deploy-staging
       artifacts: false
-    - job: smoke-kubernetes
+    - job: smoke-staging
       artifacts: false
   environment:
     name: production
@@ -289,17 +295,59 @@ deploy-production-kubernetes:
         --wait \
         --timeout 5m
 
-# Deliberate operator-triggered rollback to the preceding Helm revision.
-rollback-kubernetes:
+# The same read-only smoke suite against production, once the button above has deployed it. needs:
+# keeps it waiting for that manual job: without it, it would run in every main pipeline, also when
+# nobody deployed. It only reads (health, the post list, one image), so it is safe on production data.
+smoke-production:
+  extends:
+    - .playwright
+    - .on-main-release
+  stage: production
+  dependencies: []
+  needs:
+    - job: deploy-production
+      artifacts: false
+  script:
+    - E2E_BASE_URL="https://belief-prod.kubernetes.devops.cs.ut.ee" npm run smoke
+
+# Returns staging to the previous Helm revision when the smoke test fails after a successful rollout.
+restore-staging:
+  extends: .kubernetes
+  stage: release
+  needs:
+    - job: smoke-staging
+      artifacts: false
+  when: on_failure
+  script:
+    - ': "${KUBECONFIG:?Set KUBECONFIG as a protected GitLab staging File variable}"'
+    - helm rollback belief-fe 0 --namespace ns-belief-staging --wait --timeout 5m
+
+# Deliberate operator-triggered rollbacks to the preceding Helm revision. In every main pipeline, also
+# docs-only ones, so the buttons are always in the latest pipeline.
+rollback-staging:
   extends: .kubernetes
   stage: release
   needs: []
-  # In every main pipeline, also docs-only ones, so the button is always in the latest pipeline.
+  environment:
+    name: staging
+    action: access
   rules:
     - !reference [.on-main, rules]
   when: manual
-  variables:
-    K8S_NAMESPACE: ns-belief-staging
   script:
     - ': "${KUBECONFIG:?Set KUBECONFIG as a protected GitLab staging File variable}"'
-    - helm rollback belief-fe 0 --namespace "$K8S_NAMESPACE" --wait --timeout 5m
+    - helm rollback belief-fe 0 --namespace ns-belief-staging --wait --timeout 5m
+
+rollback-production:
+  extends: .kubernetes
+  stage: release
+  needs: []
+  environment:
+    name: production
+    action: access
+  rules:
+    - !reference [.on-main, rules]
+  when: manual
+  script:
+    - ': "${KUBECONFIG:?Set KUBECONFIG as a protected GitLab production File variable}"'
+    - helm rollback belief-fe 0 --namespace ns-belief-prod --wait --timeout 5m

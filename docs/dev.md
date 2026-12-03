@@ -423,6 +423,7 @@ flowchart TB
         direction TB
         lint["lint"]
         typecheck["type-check"]
+        helm["validate-helm<br/>lint, kubeconform, pluto"]
     end
     subgraph s3["test"]
         direction TB
@@ -435,40 +436,41 @@ flowchart TB
     subgraph s4["docker"]
         image["build-image<br/>manual on other branches"]
     end
-    subgraph s5["validate"]
-        helm["validate-fe-helm"]:::mainOnly
-    end
-    subgraph s6["log-check"]
+    subgraph s5["log-check"]
         logscan["log-scan"]
     end
-    subgraph s7["deploy"]
-        deploy["deploy-kubernetes"]:::mainOnly
+    subgraph s6["staging"]
+        direction TB
+        deploy["deploy-staging<br/>Helm"]:::mainOnly --> smoke["smoke-staging"]:::mainOnly
     end
-    subgraph s8["smoke"]
-        smoke["smoke-kubernetes"]:::mainOnly
+    subgraph s7["production"]
+        direction TB
+        prod["deploy-production<br/>manual, same image"]:::mainOnly --> smokeprod["smoke-production"]:::mainOnly
     end
-    subgraph s8b["production"]
-        prod["deploy-production-kubernetes<br/>manual"]:::mainOnly
+    subgraph s8["release"]
+        direction TB
+        restore["restore-staging<br/>after smoke-staging fails"]:::mainOnly
+        rollback["rollback-staging<br/>rollback-production<br/>manual"]:::mainOnly
     end
-    subgraph s9["release"]
-        rollback["rollback-kubernetes<br/>manual"]:::mainOnly
-    end
-    subgraph s10[".post"]
+    subgraph s9["post-log-check"]
         logscanfinal["log-scan-final<br/>runs even after a failure"]:::mainOnly
     end
-    s1 --> s2 --> s3 --> s4 --> s5 --> s6 --> s7 --> s8 --> s8b --> s9 --> s10
+    s1 --> s2 --> s3 --> s4 --> s5 --> s6 --> s7 --> s8 --> s9
     classDef mainOnly stroke-width:3px,stroke-dasharray:6 3
 ```
 
-Dashed boxes run only on protected `main`. `secrets-scan` has `needs: []`, so it starts as soon as the
-pipeline does instead of waiting for the earlier stages.
+Dashed boxes run only on protected `main` (a push or a manual "Run pipeline"). `validate-helm` runs on every
+push, branches included. `secrets-scan` has `needs: []`, so it starts as soon as the pipeline does instead of
+waiting for the earlier stages, and each smoke test waits for its own environment's deploy (`needs:`). The BE
+pipeline has the same stages and job names.
 
 `../.gitlab-ci.yml` runs on a GitLab runner. Node jobs share the `.node` template, which runs `npm ci`.
 Jobs that run only on protected `main` use the `.on-main` template:
 
 - `build` — production Angular build, checking that it produces `dist/FE/browser/index.html`
 - `static-analysis` — `lint` runs `npm run lint`, `npm run format:check`, then `npm run docs:coverage`
-  (the 90% TSDoc documentation-coverage gate); `type-check` runs `npm run typecheck`
+  (the 90% TSDoc documentation-coverage gate); `type-check` runs `npm run typecheck`; `validate-helm`,
+  see [Containers and Kubernetes](#containers-and-kubernetes)
 - `test` — `unit-tests` runs `npm run test:coverage` (the 90% gate applies here), publishes the
   `coverage/` directory as an artifact, and feeds the Cobertura report to GitLab for coverage
   annotations; `sast` and `secret_detection` run GitLab's built-in SAST and secret-scanning
@@ -483,9 +485,11 @@ Jobs that run only on protected `main` use the `.on-main` template:
   pipeline and is a manual button on other branches; see
   [Containers and Kubernetes](#containers-and-kubernetes).
 
-The `deploy` stage's `deploy-kubernetes` applies the manifests (see
-[Containers and Kubernetes](#containers-and-kubernetes)); `smoke-kubernetes` then runs
-`E2E_BASE_URL=https://belief.kubernetes.devops.cs.ut.ee npm run smoke`.
+The `staging` stage's `deploy-staging` deploys the chart (see
+[Containers and Kubernetes](#containers-and-kubernetes)); `smoke-staging` then runs
+`E2E_BASE_URL=https://belief.kubernetes.devops.cs.ut.ee npm run smoke`. In the `production` stage,
+`smoke-production` runs the same suite against `https://belief-prod.kubernetes.devops.cs.ut.ee` after the manual
+`deploy-production`.
 Local smoke runs mock the startup posts request. Deployed runs do not mock API requests and
 check `/api/health`, posts loading, console errors, and same-origin uploaded images when present.
 These checks are read-only and never create posts or votes.
@@ -513,10 +517,10 @@ Secrets never live in the repository or in job output:
   the file and rule but not the secret.
   `secret_detection` additionally feeds GitLab's security report but never fails a pipeline on its
   own.
-- **In the job logs.** `log-scan` (own `log-check` stage, after the tests and before `deploy`) runs
+- **In the job logs.** `log-scan` (own `log-check` stage, after the tests and before `staging`) runs
   `scripts/scan-job-logs.sh`: it downloads the log of every finished job in the pipeline through the
   GitLab API and runs gitleaks over them, so a secret printed in any log fails the pipeline and
-  blocks the deploy. `log-scan-final` repeats this in `.post` on `main` to cover the deploy and
+  blocks the deploy. `log-scan-final` repeats this in the last stage, `post-log-check`, on `main` to cover the deploy and
   smoke logs. Logs are read as GitLab displays them, so a masked variable shows as
   `[MASKED]` and does not trigger it; only a value printed unmasked does. It needs `LOG_SCAN_TOKEN`,
   a project access token (Reporter, `read_api`) marked masked but not protected, so feature-branch
@@ -568,12 +572,12 @@ production never rebuilds the image.
 **Helm chart.** `helm/belief-fe/` packages the Deployment, Service and Ingress for both environments.
 Shared settings live in `values.yaml`; `values-staging.yaml` sets `ns-belief-staging` and
 `belief.kubernetes.devops.cs.ut.ee`, while `values-prod.yaml` sets `ns-belief-prod`, two replicas and
-`belief-prod.kubernetes.devops.cs.ut.ee`. `validate-fe-helm` lints and renders both configurations on every push,
+`belief-prod.kubernetes.devops.cs.ut.ee`. `validate-helm` (`static-analysis` stage) lints and renders both configurations on every push,
 then checks them with kubeconform and scans deprecated APIs with Pluto. It has no build or cluster dependency.
 
-**Deploying from CI.** `deploy-kubernetes` upgrades staging automatically after the image build and waits
-for the rollout. `smoke-kubernetes` then checks the staging hostname. `deploy-production-kubernetes` is
-manual and requires both staging jobs to succeed. It uses the production environment scope and protected
+**Deploying from CI.** `deploy-staging` upgrades staging automatically after the image build and waits
+for the rollout. `smoke-staging` then checks the staging hostname. `deploy-production` is
+manual and requires both staging jobs to succeed; `smoke-production` then checks the production hostname. It uses the production environment scope and protected
 production `KUBECONFIG`; the chart never receives secrets as Helm values. The production backend must be deployed
 first, because frontend Nginx resolves `belief-be:8000` during startup and `/api` traffic has no separate
 frontend-side backend address.
@@ -582,7 +586,9 @@ frontend-side backend address.
 On the first staging or production install, that flag is omitted so a failed install cannot uninstall existing
 resources during initial ownership transfer. Deployments use `--take-ownership --force-conflicts`. A timeout or
 readiness failure leaves the pipeline job failed and returns an existing release to its previous revision.
-The manual `rollback-kubernetes` job runs `helm rollback belief-fe 0` for an explicit operator rollback.
+If `smoke-staging` fails after a successful rollout, `restore-staging` returns staging to the previous
+revision. The manual `rollback-staging` and `rollback-production` jobs run `helm rollback belief-fe 0` for an
+explicit operator rollback.
 
 **Probes.** Nginx answers `/healthz` itself with `200 ok`, without the disk or the backend, and both the
 liveness and readiness probes use it. The backend's and database's probes are in the BE repo's
@@ -591,7 +597,7 @@ liveness and readiness probes use it. The backend's and database's probes are in
 **Going back to an earlier version.** Helm stores each successful revision as release history. If the
 staging or production upgrade fails readiness or its wait timeout, `--rollback-on-failure` restores the
 preceding revision and the job remains failed. A later application problem can use the manual
-`rollback-kubernetes` job. Helm rollback does not undo database migrations or external data changes;
+`rollback-staging` or `rollback-production` job. Helm rollback does not undo database migrations or external data changes;
 application deployments and schema migrations therefore need separate operational approval.
 
 **Pulling from the private registry.** Pods authenticate with a read-only deploy token: Settings →
