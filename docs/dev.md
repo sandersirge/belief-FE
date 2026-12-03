@@ -424,6 +424,7 @@ flowchart TB
         lint["lint"]
         typecheck["type-check"]
         helm["validate-helm<br/>lint, kubeconform, pluto"]
+        docslint["docs-lint<br/>Prettier, markdownlint"]
     end
     subgraph s3["test"]
         direction TB
@@ -464,12 +465,20 @@ push, branches included. `secrets-scan` has `needs: []`, so it starts as soon as
 waiting for the earlier stages, and each smoke test waits for its own environment's deploy (`needs:`). The BE
 pipeline has the same stages and job names.
 
+**Docs-only pipelines.** A push that changes only Markdown (`*.md` anywhere, `docs/`) runs only `docs-lint`
+(Prettier and markdownlint over every `*.md`, configured in `../.prettierrc` and `../.markdownlint-cli2.jsonc`).
+The `workflow:` rules in `../.gitlab-ci.yml` decide this: on `main` a push is compared with the previous push,
+on other branches with `main`; a manual "Run pipeline" always runs in full. A Markdown file inside a code folder
+(`src/`, `helm/`, `e2e/`, ...) still counts as code, and a docs-only `main` pipeline has no rollback buttons.
+Run the same check locally with `npx prettier@3.10.1 --check "**/*.md"` and `npx markdownlint-cli2@0.24.2`.
+
 `../.gitlab-ci.yml` runs on a GitLab runner. Node jobs share the `.node` template, which runs `npm ci`.
 Jobs that run only on protected `main` use the `.on-main` template:
 
 - `build` — production Angular build, checking that it produces `dist/FE/browser/index.html`
 - `static-analysis` — `lint` runs `npm run lint`, `npm run format:check`, then `npm run docs:coverage`
-  (the 90% TSDoc documentation-coverage gate); `type-check` runs `npm run typecheck`; `validate-helm`,
+  (the 90% TSDoc documentation-coverage gate); `type-check` runs `npm run typecheck`; `docs-lint` checks
+  every Markdown file; `validate-helm`,
   see [Containers and Kubernetes](#containers-and-kubernetes)
 - `test` — `unit-tests` runs `npm run test:coverage` (the 90% gate applies here), publishes the
   `coverage/` directory as an artifact, and feeds the Cobertura report to GitLab for coverage
@@ -572,8 +581,9 @@ production never rebuilds the image.
 **Helm chart.** `helm/belief-fe/` packages the Deployment, Service and Ingress for both environments.
 Shared settings live in `values.yaml`; `values-staging.yaml` sets `ns-belief-staging` and
 `belief.kubernetes.devops.cs.ut.ee`, while `values-prod.yaml` sets `ns-belief-prod`, two replicas and
-`belief-prod.kubernetes.devops.cs.ut.ee`. `validate-helm` (`static-analysis` stage) lints and renders both configurations on every push,
-then checks them with kubeconform and scans deprecated APIs with Pluto. It has no build or cluster dependency.
+`belief-prod.kubernetes.devops.cs.ut.ee`. `validate-helm` (`static-analysis` stage, `../scripts/validate-helm.sh`) lints and renders both configurations on every push,
+then checks them with kubeconform and scans deprecated APIs with Pluto. It has no build or cluster dependency. Helm, kubeconform and
+Pluto are pinned and checked against their SHA-256 by `../scripts/install-deploy-tools.sh` (the same script and versions as BE).
 
 **Deploying from CI.** `deploy-staging` upgrades staging automatically after the image build and waits
 for the rollout. `smoke-staging` then checks the staging hostname. `deploy-production` is
