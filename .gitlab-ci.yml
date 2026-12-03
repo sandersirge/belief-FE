@@ -2,8 +2,9 @@
 # Georg Lumila's changes were made with GitHub Copilot (auto mode, GPT-6) assisting; the
 # secrets-scan and log-scan jobs (Oct 2026), and the Kubernetes jobs and shared templates
 # (Nov 2026), were written with Claude Code; the stage layout and job names shared with the BE
-# pipeline, smoke-production, restore-staging and rollback-production by Sander Sirge with GitHub
-# Copilot (Claude Opus 5.5, Dec 2026). Reviewed and run by the team; see README.md#ai-usage.
+# pipeline, smoke-production, restore-staging, rollback-production, docs-lint, the docs-only
+# pipelines and the checksum-verified deploy tools by Sander Sirge with GitHub Copilot (Claude Opus 5.5,
+# Dec 2026). Reviewed and run by the team; see README.md#ai-usage.
 #
 # The former VM jobs are archived in belief-docs (docs/archive/vm-deployment).
 #
@@ -32,9 +33,61 @@ include:
   - template: Security/SAST.gitlab-ci.yml
   - template: Security/Secret-Detection.gitlab-ci.yml
 
+# Docs-only pipelines. A push that changes nothing but Markdown (*.md anywhere, docs/) runs only docs-lint:
+# DOCS_ONLY skips every other job (.skip-docs-only), and GitLab's SAST and secret-detection templates are
+# switched off by their own variables. GitLab's changes: has no exclude patterns, so the list below names
+# everything that is not documentation: add a new top-level file type or folder here, or a push that
+# changes only it is treated as docs-only. A Markdown file inside one of these folders still counts as
+# code. On main a push is compared with the previous push, and a manual "Run pipeline" always runs in
+# full; on other branches it is compared with main, so a branch is judged by everything it changes, not
+# only its last push. The same rules as the BE pipeline.
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      changes: &code-paths
+        - src/**/*
+        - public/**/*
+        - e2e/**/*
+        - nginx/**/*
+        - helm/**/*
+        - scripts/**/*
+        - .husky/**/*
+        - '*.json'
+        - '*.ts'
+        - '*.mjs'
+        - Dockerfile
+        - .*
+    - if: '$CI_COMMIT_BRANCH'
+      changes:
+        paths: *code-paths
+        compare_to: refs/heads/main
+    - if: '$CI_COMMIT_BRANCH'
+      variables:
+        DOCS_ONLY: 'true'
+        SAST_DISABLED: 'true'
+        SECRET_DETECTION_DISABLED: 'true'
+    # Branch pipelines cover merge requests; without this, the jobs with rules: would also start a
+    # duplicate merge-request pipeline.
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+    - when: always
+
+# First rule of every job except docs-lint: never in a docs-only pipeline.
+.skip-docs-only:
+  rules:
+    - if: '$DOCS_ONLY == "true"'
+      when: never
+
+# For jobs that otherwise run in every pipeline.
+.code-only:
+  rules:
+    - !reference [.skip-docs-only, rules]
+    - when: on_success
+
 # Runs only for a push or manual run on the protected default branch.
 .on-main:
   rules:
+    - !reference [.skip-docs-only, rules]
     - if: '($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web") && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
 
 # Like .on-main, but only when the push changed something that ends up in the image or the cluster, so a
@@ -44,6 +97,7 @@ include:
 # it), and the checks and tests run on every push.
 .on-main-release:
   rules:
+    - !reference [.skip-docs-only, rules]
     - if: '($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web") && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
       changes:
         - src/**/*
@@ -57,18 +111,31 @@ include:
         - Dockerfile
         - .dockerignore
         - helm/**/*
+        - scripts/install-deploy-tools.sh
         - .gitlab-ci.yml
 
-.helm4:
-  before_script:
-    - apk add --no-cache curl bash tar
-    - curl -fsSLo /tmp/helm.tar.gz https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz
-    - echo 'd1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983  /tmp/helm.tar.gz' | sha256sum -c -
-    - tar -zxvf /tmp/helm.tar.gz -C /tmp
-    - install -m 0755 /tmp/linux-amd64/helm /usr/local/bin/helm
+# Pinned deploy tools, each checked against its published SHA-256 (scripts/install-deploy-tools.sh, the
+# same script and versions as the BE pipeline). Renovate does not track these, so bump the version and
+# checksum together by hand.
+.deploy-tools:
+  image:
+    name: alpine/k8s:1.37.3
+    entrypoint: ['']
+  dependencies: []
+  variables:
+    # The cluster's version (kubectl version), which pluto checks the rendered apiVersions against.
+    KUBERNETES_VERSION: v1.37.2
+    HELM_VERSION: v4.3.2
+    HELM_SHA256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+    KUBECONFORM_VERSION: v0.8.0
+    KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+    PLUTO_VERSION: 5.24.5
+    PLUTO_SHA256: 80076e01a320e1f4db30f5dbc927d204e61cd8abed66fa0b4644ca61cd86b39e
 
 .node:
   image: node:24.22.3
+  rules:
+    - !reference [.code-only, rules]
   before_script:
     - npm ci
 
@@ -103,6 +170,17 @@ type-check:
   script:
     - npm run typecheck
 
+# Formatting and structure of every Markdown file (.prettierrc, .markdownlint-cli2.jsonc), on every push.
+# In a docs-only pipeline it is the only job. The same job as in the BE pipeline.
+docs-lint:
+  stage: static-analysis
+  image: node:24.22.3
+  needs: []
+  dependencies: []
+  script:
+    - npx --yes prettier@3.10.1 --check "**/*.md"
+    - npx --yes markdownlint-cli2@0.24.2
+
 unit-tests:
   extends: .node
   stage: test
@@ -134,6 +212,8 @@ secrets-scan:
     entrypoint: ['']
   dependencies: []
   needs: []
+  rules:
+    - !reference [.code-only, rules]
   script:
     - gitleaks dir --no-banner --redact --verbose --exit-code 1 .
   allow_failure: false
@@ -173,6 +253,8 @@ build-image:
     name: zricethezav/gitleaks:v8.30.1
     entrypoint: ['']
   dependencies: []
+  rules:
+    - !reference [.code-only, rules]
   script:
     - sh scripts/scan-job-logs.sh
   allow_failure: false
@@ -190,41 +272,35 @@ log-scan-final:
   stage: post-log-check
   when: always
 
-# Shared by jobs that change the cluster. Helm 4 is installed explicitly so the pipeline does not
-# depend on whichever Helm binary happens to be in the base image.
+# Shared by jobs that change the cluster: on main only, one at a time, with the pinned Helm from
+# scripts/install-deploy-tools.sh, so the pipeline does not depend on the Helm in the base image.
 .kubernetes:
   extends:
-    - .helm4
+    - .deploy-tools
     - .on-main-release
-  image:
-    name: alpine/k8s:1.37.3
-    entrypoint: ['']
-  dependencies: []
   resource_group: kubernetes
+  before_script:
+    - sh scripts/install-deploy-tools.sh helm
+    - export PATH="$CI_PROJECT_DIR/.tools/bin:$PATH"
 
 # Lints and validates the chart as rendered for staging and production, on every push (branches too),
-# so a broken chart fails before review. Deploys are in later stages, so a failure here means no deploy.
+# so a broken chart fails before review (scripts/validate-helm.sh). Deploys are in later stages, so a
+# failure here means no deploy.
 validate-helm:
-  extends: .helm4
-  image:
-    name: alpine/k8s:1.37.3
-    entrypoint: ['']
+  extends: .deploy-tools
   stage: static-analysis
-  dependencies: []
+  rules:
+    - !reference [.code-only, rules]
   before_script:
-    - !reference [.helm4, before_script]
-    - curl -fsSLo /tmp/kubeconform.tgz https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz
-    - tar -zxvf /tmp/kubeconform.tgz -C /usr/local/bin kubeconform
-    - curl -fsSLo /tmp/pluto.tgz https://github.com/FairwindsOps/pluto/releases/download/v5.21.8/pluto_5.21.8_linux_amd64.tar.gz
-    - tar -zxvf /tmp/pluto.tgz -C /usr/local/bin pluto
+    - sh scripts/install-deploy-tools.sh helm kubeconform pluto
+    - export PATH="$CI_PROJECT_DIR/.tools/bin:$PATH"
   script:
-    - helm lint helm/belief-fe -f helm/belief-fe/values-staging.yaml --set image.tag=$CI_COMMIT_SHORT_SHA
-    - helm lint helm/belief-fe -f helm/belief-fe/values-prod.yaml --set image.tag=$CI_COMMIT_SHORT_SHA
-    - mkdir -p /tmp/belief-fe-manifests
-    - helm template belief-fe helm/belief-fe -f helm/belief-fe/values-staging.yaml --set image.tag=$CI_COMMIT_SHORT_SHA --namespace ns-belief-staging > /tmp/belief-fe-manifests/staging.yaml
-    - helm template belief-fe helm/belief-fe -f helm/belief-fe/values-prod.yaml --set image.tag=$CI_COMMIT_SHORT_SHA --namespace ns-belief-prod > /tmp/belief-fe-manifests/prod.yaml
-    - kubeconform -strict -summary -ignore-missing-schemas /tmp/belief-fe-manifests/staging.yaml /tmp/belief-fe-manifests/prod.yaml
-    - pluto detect-files -d /tmp/belief-fe-manifests -o yaml
+    - sh scripts/validate-helm.sh
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - rendered/
 
 # Deploy the exact image already built by this pipeline. Helm 4 rolls back the previous revision if
 # the upgrade, rollout, probe or wait timeout fails.
@@ -322,8 +398,8 @@ restore-staging:
     - ': "${KUBECONFIG:?Set KUBECONFIG as a protected GitLab staging File variable}"'
     - helm rollback belief-fe 0 --namespace ns-belief-staging --wait --timeout 5m
 
-# Deliberate operator-triggered rollbacks to the preceding Helm revision. In every main pipeline, also
-# docs-only ones, so the buttons are always in the latest pipeline.
+# Deliberate operator-triggered rollbacks to the preceding Helm revision. In every main pipeline except
+# docs-only ones (where only docs-lint runs); use the latest full pipeline's buttons then.
 rollback-staging:
   extends: .kubernetes
   stage: release

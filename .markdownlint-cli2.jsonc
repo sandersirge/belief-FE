@@ -1,0 +1,24 @@
+// markdownlint-cli2 settings for the docs-lint CI job (docs/dev.md, GitLab CI/CD), as in BE and belief-docs.
+{
+  "config": {
+    "default": true,
+    // Prettier owns line width (.prettierrc), and tables cannot be wrapped.
+    "MD013": false,
+  },
+  "globs": ["**/*.md"],
+  "ignores": [
+    // One AI-instructions file, hard-linked under three names (AGENTS.md says why); it has no heading.
+    "AGENTS.md",
+    "CLAUDE.md",
+    ".gemini/**",
+    "node_modules/**",
+    "dist/**",
+    "coverage/**",
+    "documentation/**",
+    "playwright-report/**",
+    "test-results/**",
+    ".angular/**",
+    ".tools/**",
+    "rendered/**",
+  ],
+}

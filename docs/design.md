@@ -56,7 +56,7 @@ accessibility rules are maintained in [conventions.md](conventions.md).
 
 ## Folder structure
 
-```
+```text
 src/
   application/
     belief-shell.component.ts               # root standalone component (page shell + router outlet)
