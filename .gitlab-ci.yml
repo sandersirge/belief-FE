@@ -133,7 +133,7 @@ workflow:
     PLUTO_SHA256: 80076e01a320e1f4db30f5dbc927d204e61cd8abed66fa0b4644ca61cd86b39e
 
 .node:
-  image: node:24.22.3
+  image: node:24.23.0
   rules:
     - !reference [.code-only, rules]
   before_script:
@@ -174,7 +174,7 @@ type-check:
 # In a docs-only pipeline it is the only job. The same job as in the BE pipeline.
 docs-lint:
   stage: static-analysis
-  image: node:24.22.3
+  image: node:24.23.0
   needs: []
   dependencies: []
   script:
