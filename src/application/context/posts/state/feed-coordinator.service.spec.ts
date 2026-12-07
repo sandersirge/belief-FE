@@ -1,6 +1,7 @@
 // AI assistance: first version generated with Claude (Anthropic), then reviewed, run and tested
 // by the developer; later changes by the team, those by Ralf Andreas Vendel made with GitHub
-// Copilot (auto mode, GPT-6) assisting. See README.md#ai-usage.
+// Copilot (auto mode, GPT-6) assisting; the paging tests added by Sander Sirge with Claude Code
+// (Claude Opus 5.5, Dec 2026). See README.md#ai-usage.
 //
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -482,5 +483,135 @@ describe('FeedCoordinator', () => {
     oldPrivacy.error(new ProgressEvent('error'));
     expect(service.error()).toBeNull();
     expect(service.pendingPostIds().size).toBe(0);
+  });
+
+  describe('paging', () => {
+    const page = (...ids: number[]): PostDto[] => ids.map((id) => ({ ...post, id }));
+    const ids = () => service.posts().map((item) => item.id);
+    const olderPage = (cursor: string) =>
+      httpMock.expectOne(
+        (request) => request.url === postsUrl && request.params.get('cursor') === cursor,
+      );
+
+    /** Load the first page `ids` with `cursor` as its X-Next-Cursor. */
+    function loadFirstPage(cursor: string | null, ...postIds: number[]): void {
+      service.refresh();
+      httpMock
+        .expectOne(postsUrl)
+        .flush(page(...postIds), { headers: cursor ? { 'X-Next-Cursor': cursor } : {} });
+    }
+
+    it('appends older pages until the last page has no cursor', () => {
+      loadFirstPage('c1', 30, 29);
+      expect(service.hasMore()).toBe(true);
+
+      service.loadMore();
+      expect(service.loadingMore()).toBe(true);
+      service.loadMore();
+      olderPage('c1').flush(page(28, 27), { headers: { 'X-Next-Cursor': 'c2' } });
+      expect(ids()).toEqual([30, 29, 28, 27]);
+      expect(service.loadingMore()).toBe(false);
+
+      service.loadMore();
+      olderPage('c2').flush(page(27, 26));
+      expect(ids()).toEqual([30, 29, 28, 27, 26]);
+      expect(service.hasMore()).toBe(false);
+      service.loadMore();
+      httpMock.expectNone((request) => request.params.has('cursor'));
+    });
+
+    it('places live posts by age and leaves unloaded older posts to "load more"', () => {
+      loadFirstPage('c1', 30, 20);
+      service.applyRealtime({ type: 'post.created', post: { ...post, id: 31 } });
+      // A post that became visible lands where it was written...
+      service.applyRealtime({ type: 'post.updated', post: { ...post, id: 25 } });
+      // ...unless it is older than every loaded post while older pages remain.
+      service.applyRealtime({ type: 'post.updated', post: { ...post, id: 5, upvotes: 4 } });
+      expect(ids()).toEqual([31, 30, 25, 20]);
+
+      service.loadMore();
+      const older = olderPage('c1');
+      service.applyRealtime({ type: 'post.updated', post: { ...post, id: 10, upvotes: 6 } });
+      older.flush(page(10, 5));
+      expect(ids()).toEqual([31, 30, 25, 20, 10, 5]);
+      expect(service.posts()[4].upvotes).toBe(6);
+
+      // With every page loaded, an unknown older post goes to the bottom.
+      service.applyRealtime({ type: 'post.updated', post: { ...post, id: 1 } });
+      expect(ids()).toEqual([31, 30, 25, 20, 10, 5, 1]);
+    });
+
+    it('reloads as many posts as are shown and drops an older page it superseded', () => {
+      loadFirstPage('c1', ...Array.from({ length: 20 }, (_, index) => 100 - index));
+      service.loadMore();
+      olderPage('c1').flush(page(...Array.from({ length: 20 }, (_, index) => 80 - index)), {
+        headers: { 'X-Next-Cursor': 'c2' },
+      });
+      expect(service.posts().length).toBe(40);
+
+      service.loadMore();
+      const superseded = olderPage('c2');
+      service.refresh();
+      expect(superseded.cancelled).toBe(true);
+      expect(service.loadingMore()).toBe(false);
+      service.loadMore();
+      httpMock.expectNone((request) => request.params.has('cursor'));
+      const reload = httpMock.expectOne((request) => request.url === postsUrl);
+      expect(reload.request.params.get('limit')).toBe('40');
+      reload.flush(page(100, 99), { headers: { 'X-Next-Cursor': 'c3' } });
+      expect(ids()).toEqual([100, 99]);
+      expect(service.hasMore()).toBe(true);
+    });
+
+    it('keeps every post once by id across pages, live events and replays', () => {
+      const unique = () => new Set(ids()).size === ids().length;
+      loadFirstPage('c1', 30, 20);
+      // A live post at the page boundary, and an update to a post already shown.
+      service.applyRealtime({ type: 'post.created', post: { ...post, id: 31 } });
+      service.applyRealtime({ type: 'post.updated', post: { ...post, id: 20, upvotes: 3 } });
+      expect(ids()).toEqual([31, 30, 20]);
+
+      service.loadMore();
+      const older = olderPage('c1');
+      // An event during the load for a post the older page also returns.
+      service.applyRealtime({ type: 'post.created', post: { ...post, id: 19, upvotes: 5 } });
+      // The page overlaps the loaded posts (20) and repeats the event's post (19).
+      older.flush(page(20, 19, 18));
+      expect(ids()).toEqual([31, 30, 20, 19, 18]);
+      expect(unique()).toBe(true);
+      expect(service.posts()[2].upvotes).toBe(3);
+      expect(service.posts()[3].upvotes).toBe(5);
+
+      service.applyRealtime({ type: 'post.updated', post: { ...post, id: 18, upvotes: 1 } });
+      service.applyRealtime({ type: 'post.created', post: { ...post, id: 31 } });
+      expect(ids()).toEqual([31, 30, 20, 19, 18]);
+      expect(unique()).toBe(true);
+    });
+
+    it('surfaces a failed older page and lets the reader try again', () => {
+      loadFirstPage('c1', 30);
+      service.loadMore();
+      olderPage('c1').error(new ProgressEvent('error'));
+      expect(service.error()).toBe('Could not load more posts. Please try again.');
+      expect(service.loadingMore()).toBe(false);
+      expect(ids()).toEqual([30]);
+
+      service.loadMore();
+      olderPage('c1').flush(page(29));
+      expect(ids()).toEqual([30, 29]);
+    });
+
+    it('forgets the cursor when the viewer changes', () => {
+      loadFirstPage('c1', 30);
+      service.loadMore();
+      const oldViewerPage = olderPage('c1');
+      const auth = TestBed.inject(AuthActionsService);
+      auth.login('ada', 'Password1!');
+      httpMock.expectOne(`${environment.apiBaseUrl}/auth/login`).flush({ id: 1, username: 'ada' });
+      expect(oldViewerPage.cancelled).toBe(true);
+      expect(service.hasMore()).toBe(false);
+      httpMock.expectOne(postsUrl).flush(page(30));
+      expect(service.hasMore()).toBe(false);
+    });
   });
 });

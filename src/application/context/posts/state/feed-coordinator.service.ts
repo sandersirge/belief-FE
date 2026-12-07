@@ -1,6 +1,7 @@
 // AI assistance: first version generated with Claude (Anthropic), then reviewed, run and tested
 // by the developer; later changes by the team, those by Ralf Andreas Vendel made with GitHub
-// Copilot (auto mode, GPT-6) assisting. See README.md#ai-usage.
+// Copilot (auto mode, GPT-6) assisting; paging added by Sander Sirge with Claude Code (Claude
+// Opus 5.5, Dec 2026). See README.md#ai-usage.
 //
 import { DestroyRef, Injectable, Injector, effect, inject, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -12,6 +13,11 @@ import { PostsRealtimeService } from '../realtime/posts-realtime.service';
 import { AuthActionsService } from '../../auth/state/auth-actions.service';
 import { FeedStore } from './feed-store.service';
 
+/** The backend's default page size; a first page of this size needs no `limit` parameter. */
+export const FEED_PAGE_SIZE = 20;
+/** The backend's largest page. */
+const MAX_FEED_PAGE_SIZE = 100;
+
 /** Coordinates HTTP, session invalidation and route-owned realtime subscriptions. */
 @Injectable({ providedIn: 'root' })
 export class FeedCoordinator {
@@ -21,6 +27,7 @@ export class FeedCoordinator {
   private readonly realtime = inject(PostsRealtimeService);
   private readonly injector = inject(Injector);
   private snapshotRequest?: Subscription;
+  private moreRequest?: Subscription;
   private mounted = false;
   private active = true;
   /** Authorized feed state. */
@@ -35,6 +42,10 @@ export class FeedCoordinator {
   readonly lastCreatedId = this.store.lastCreatedId;
   /** Busy post actions. */
   readonly pendingPostIds = this.store.pendingPostIds;
+  /** Whether older posts remain to be loaded. */
+  readonly hasMore = this.store.hasMore;
+  /** Older-page activity. */
+  readonly loadingMore = this.store.loadingMore;
 
   /** Invalidate private data synchronously before any replacement-viewer work. */
   constructor() {
@@ -46,6 +57,7 @@ export class FeedCoordinator {
     if (this.auth.ready()) this.refresh();
     inject(DestroyRef).onDestroy(() => {
       this.snapshotRequest?.unsubscribe();
+      this.moreRequest?.unsubscribe();
       this.store.reset();
       if (this.mounted) this.realtime.stop();
     });
@@ -80,18 +92,36 @@ export class FeedCoordinator {
       this.active = false;
       this.realtime.stop();
       this.snapshotRequest?.unsubscribe();
+      this.moreRequest?.unsubscribe();
       this.store.reset();
     };
   }
 
-  /** Cancel superseded GETs; mutation subscriptions intentionally remain uncancelled. */
+  /**
+   * Reload the newest posts; cancel superseded GETs, while mutation subscriptions intentionally
+   * remain uncancelled. After "load more" the reload asks for as many posts as are shown (up to
+   * the backend's largest page), so a reconnect does not shrink the feed under the reader.
+   */
   refresh(): void {
     if (!this.auth.ready()) return;
+    const shown = this.store.posts().length;
+    const limit = shown > FEED_PAGE_SIZE ? Math.min(shown, MAX_FEED_PAGE_SIZE) : undefined;
     const token = this.store.beginSnapshot();
     this.snapshotRequest?.unsubscribe();
-    this.snapshotRequest = this.dataAccess.getPosts().subscribe({
-      next: (posts) => this.store.completeSnapshot(token, posts),
+    this.moreRequest?.unsubscribe();
+    this.snapshotRequest = this.dataAccess.getPosts({ limit }).subscribe({
+      next: (page) => this.store.completeSnapshot(token, page.posts, page.nextCursor),
       error: () => this.store.failSnapshot(token),
+    });
+  }
+
+  /** Load the next older page under the loaded posts, once at a time. */
+  loadMore(): void {
+    const request = this.store.beginLoadMore();
+    if (!request) return;
+    this.moreRequest = this.dataAccess.getPosts({ cursor: request.cursor }).subscribe({
+      next: (page) => this.store.completeLoadMore(request.token, page.posts, page.nextCursor),
+      error: () => this.store.failLoadMore(request.token),
     });
   }
 

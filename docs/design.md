@@ -272,6 +272,14 @@ Frontend mapping deliberately differs from the wire representation:
   `data-access/post.dto.ts`) intentionally keeps the backend's `image_url` spelling, since it
   describes the wire format as sent, not the frontend's internal `Post` shape.
 
+**Paging.** `GET /posts` returns one page, newest (highest id) first (backend
+[`GET /posts`](https://gitlab.cs.ut.ee/devops/teams/belief/BE/-/blob/main/docs/design.md#get-posts)).
+`PostsDataAccessService.getPosts()` returns a `PostsPage`: the posts, plus `nextCursor` read from
+the `X-Next-Cursor` response header, or `null` on the last page. The first page is requested
+without parameters, so the backend default of 20 applies; an older page sends the opaque `cursor`.
+The body is still a plain array, so a backend without paging returns every post and no cursor, and
+the feed then simply shows no "load more" button.
+
 ## Authentication and realtime contract
 
 The [shared contract](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/api-contract.md)
@@ -311,6 +319,15 @@ during a snapshot are replayed in arrival order over it; superseded GETs are can
 generation-guarded. Delayed mutation responses cannot overwrite a snapshot requested after that
 mutation or a newer live event.
 
+With paging, the feed holds the newest pages only. A post the feed does not hold yet is placed by
+id, highest first. The backend orders and pages `GET /posts` by id too (not by `created_at`, which
+can disagree with id), so a live post lands exactly where a reload would put it: a new post goes to
+the top and a post that became visible goes where it was written. If it belongs below the last loaded post while older pages
+remain, it is left out; "load more" brings it with the current data. Events that arrive while an
+older page loads are journaled and replayed over the appended page, like a snapshot. A reconnect
+snapshot reloads as many posts as are shown (up to the backend's page maximum of 100), so the feed
+does not shrink under the reader, and it cancels an older page still in flight.
+
 Feed items remain tracked by id; reconciliation does not navigate, scroll to the top or clear the
 feed on ordinary reconnect. Session transitions clear previous viewer data immediately, ignore
 old-session mutation responses, refresh the snapshot and reopen the socket with the new cookie. This
@@ -318,7 +335,8 @@ also applies to a fresh login as the same user. Successful password changes pres
 cookie, so do not unnecessarily reconnect it. Backend payloads have no monotonic revision; the
 frontend cannot correct events delivered out of order by the server.
 
-`FeedStore` owns signals, pending post actions, the snapshot/event journal and pure reconciliation.
+`FeedStore` owns signals, pending post actions, the snapshot/event journal, the next-page cursor and
+pure reconciliation.
 `FeedCoordinator` owns initial/restored-viewer GETs, superseded snapshot cancellation, mutations,
 reconnect snapshots and route-owned subscriptions. `PostList` mounts it once and registers the
 returned cleanup with `DestroyRef`. Unmount stops the socket and subscriptions, cancels GETs and
@@ -360,8 +378,15 @@ export class FeedCoordinator {
   /** Whether a snapshot or create is in flight; votes/privacy use pendingPostIds. */
   readonly loading: Signal<boolean>;
 
-  /** Reload authorized posts with snapshot cancellation and ordering guards. */
+  /** Whether older posts remain to be loaded, and whether a page of them is loading. */
+  readonly hasMore: Signal<boolean>;
+  readonly loadingMore: Signal<boolean>;
+
+  /** Reload the newest posts with snapshot cancellation and ordering guards. */
   refresh(): void;
+
+  /** Append the next older page; a no-op without a cursor or while a page or snapshot loads. */
+  loadMore(): void;
 
   /** Attach the route's subscriptions/socket and return complete teardown. */
   mount(): () => void;
@@ -434,7 +459,9 @@ with the account. Owners can make their posts private; only the backend can enfo
 visibility. The `AuthPanel` provides registration, login/logout, and password changes requiring the
 current password in the account dialog. `PostsRealtimeService` validates and publishes authorized
 WebSocket events, handles backoff and logs connection transitions once to the console, never
-to the page. `FeedCoordinator` reconciles missed updates after each connection. Existing
+to the page. `FeedCoordinator` reconciles missed updates after each connection. The feed shows
+the newest 20 posts; a "Load more posts" button under the list appends the next older page and is
+disabled while that page loads, and it disappears on the last page. Existing
 title/content/image validation remains. The authenticated author display and anonymous checkbox
 share one centered composer row. Submission requires a title of at most 75 characters and content
 or an image. Invalid submissions collect all failing rules; successful creation alone resets the

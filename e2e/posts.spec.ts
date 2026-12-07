@@ -1,6 +1,7 @@
 // AI assistance: first version generated with Claude (Anthropic), then reviewed, run and tested
 // by the developer; later changes by the team, those by Georg Lumila and Ralf Andreas Vendel
-// made with GitHub Copilot (auto mode, GPT-6) assisting. See README.md#ai-usage.
+// made with GitHub Copilot (auto mode, GPT-6) assisting; the "load more" test added by Sander
+// Sirge with Claude Code (Claude Opus 5.5, Dec 2026). See README.md#ai-usage.
 //
 import { expect, type Page, test } from '@playwright/test';
 
@@ -110,6 +111,48 @@ async function mockGetPosts(page: Page, posts: PostFixture[]): Promise<void> {
     }
     await route.fulfill({ json: posts, headers: corsHeaders(route) });
   });
+}
+
+/** A public post fixture by a third party with `id` in its title and content. */
+function publicPost(id: number): PostFixture {
+  return {
+    id,
+    title: `Title ${id}`,
+    content: `Post number ${id}`,
+    author: 'ada',
+    upvotes: 0,
+    downvotes: 0,
+    image_url: null,
+    user_vote: null,
+    is_private: false,
+    is_anonymous: false,
+    is_owner: false,
+  };
+}
+
+/**
+ * Intercepts the paged `GET {BACKEND_ORIGIN}/posts`: the first page without a cursor and each
+ * older page by the cursor it is requested with. Every page except the last sends its cursor in
+ * `X-Next-Cursor`, which CORS must expose for the frontend to read it, as the backend does.
+ */
+async function mockPagedPosts(page: Page, pages: PostFixture[][]): Promise<void> {
+  await page.route(
+    (url) => url.origin === BACKEND_ORIGIN && url.pathname === '/posts',
+    async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback();
+        return;
+      }
+      const cursor = new URL(route.request().url()).searchParams.get('cursor');
+      const index = cursor === null ? 0 : Number(cursor.replace('page-', ''));
+      const headers: Record<string, string> = {
+        ...corsHeaders(route),
+        'Access-Control-Expose-Headers': 'X-Next-Cursor',
+      };
+      if (index + 1 < pages.length) headers['X-Next-Cursor'] = `page-${index + 1}`;
+      await route.fulfill({ json: pages[index], headers });
+    },
+  );
 }
 
 /** Intercepts `GET {BACKEND_ORIGIN}/posts` and fails it, to exercise the error path. */
@@ -531,5 +574,22 @@ test.describe('posts feature', () => {
     await page.goto('/');
     await expect(page.getByText('Not mine')).toBeVisible();
     await expect(page.getByRole('group', { name: 'Post visibility' })).toHaveCount(0);
+  });
+
+  test('loads older posts with the load more button', async ({ page }) => {
+    await mockPagedPosts(page, [
+      [publicPost(4), publicPost(3)],
+      [publicPost(2), publicPost(1)],
+    ]);
+
+    await page.goto('/');
+
+    const posts = page.locator('article');
+    await expect(posts).toHaveCount(2);
+    await page.getByRole('button', { name: 'Load more posts' }).click();
+
+    await expect(posts).toHaveCount(4);
+    await expect(posts.last()).toContainText('Post number 1');
+    await expect(page.getByRole('button', { name: 'Load more posts' })).toHaveCount(0);
   });
 });
