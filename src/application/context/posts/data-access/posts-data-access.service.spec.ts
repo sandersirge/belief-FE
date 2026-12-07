@@ -1,12 +1,14 @@
 // AI assistance: first version generated with Claude (Anthropic), then reviewed, run and tested
 // by the developer; later changes by the team, those by Ralf Andreas Vendel made with GitHub
-// Copilot (auto mode, GPT-6) assisting. See README.md#ai-usage.
+// Copilot (auto mode, GPT-6) assisting; the paging tests added by Sander Sirge with Claude Code
+// (Claude Opus 5.5, Dec 2026). See README.md#ai-usage.
 //
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { PostsDataAccessService } from './posts-data-access.service';
 import { environment } from '../../../../environments/environment';
+import type { PostsPage } from './post.dto';
 
 describe('PostsDataAccessService', () => {
   let service: PostsDataAccessService;
@@ -25,11 +27,25 @@ describe('PostsDataAccessService', () => {
     httpMock.verify();
   });
 
-  it('should GET /posts', () => {
-    service.getPosts().subscribe();
+  it('should GET /posts without paging parameters for the first page', () => {
+    let page: PostsPage | undefined;
+    service.getPosts().subscribe((result) => (page = result));
     const req = httpMock.expectOne(postsUrl);
     expect(req.request.method).toBe('GET');
-    req.flush({ id: 1, content: 'hello world', author: 'Alice', upvotes: 1, downvotes: 0 });
+    expect(req.request.params.keys()).toEqual([]);
+    req.flush([{ id: 1, content: 'hello world', author: 'Alice', upvotes: 1, downvotes: 0 }]);
+    expect(page?.posts.map((post) => post.id)).toEqual([1]);
+    expect(page?.nextCursor).toBeNull();
+  });
+
+  it('should send the cursor and limit and read the next cursor from X-Next-Cursor', () => {
+    let page: PostsPage | undefined;
+    service.getPosts({ cursor: 'abc', limit: 40 }).subscribe((result) => (page = result));
+    const req = httpMock.expectOne((request) => request.url === postsUrl);
+    expect(req.request.params.get('cursor')).toBe('abc');
+    expect(req.request.params.get('limit')).toBe('40');
+    req.flush([], { headers: { 'X-Next-Cursor': 'def' } });
+    expect(page).toEqual({ posts: [], nextCursor: 'def' });
   });
 
   it('should POST /posts to create a post', () => {

@@ -1,4 +1,4 @@
-<!-- AI assistance: developed by the team: Sander Sirge's changes made with Claude (Anthropic) and those by Ralf Andreas Vendel with GitHub Copilot (auto mode, GPT-6) assisting, then reviewed and tested by the team. See README.md#ai-usage. -->
+<!-- AI assistance: developed by the team: Sander Sirge's changes made with Claude (Anthropic) and those by Ralf Andreas Vendel with GitHub Copilot (auto mode, GPT-6) assisting, then reviewed and tested by the team. The "load more" button added by Sander Sirge with Claude Code (Claude Opus 5.5, Dec 2026). See README.md#ai-usage. -->
 <app-feed-intro [rows]="introRows()" />
 <app-signed-out-notice />
 
@@ -32,4 +32,17 @@
       />
     }
   </section>
+
+  @if (postsState.hasMore()) {
+    <div class="load-more">
+      <button
+        type="button"
+        class="load-more-button"
+        [disabled]="postsState.loadingMore()"
+        (click)="postsState.loadMore()"
+      >
+        {{ postsState.loadingMore() ? 'Loading more posts…' : 'Load more posts' }}
+      </button>
+    </div>
+  }
 </div>

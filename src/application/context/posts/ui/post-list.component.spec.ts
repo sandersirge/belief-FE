@@ -1,6 +1,7 @@
 // AI assistance: first version generated with Claude (Anthropic), then reviewed, run and tested
 // by the developer; later changes by the team, those by Ralf Andreas Vendel made with GitHub
-// Copilot (auto mode, GPT-6) assisting. See README.md#ai-usage.
+// Copilot (auto mode, GPT-6) assisting; the "load more" tests added by Sander Sirge with Claude
+// Code (Claude Opus 5.5, Dec 2026). See README.md#ai-usage.
 //
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
@@ -217,5 +218,33 @@ describe('PostList', () => {
 
     const service = TestBed.inject(FeedCoordinator);
     expect(service.posts()[0].downvotes).toBe(1);
+  });
+
+  it('offers "load more" only while older posts remain and appends the next page', () => {
+    const fixture = TestBed.createComponent(PostList);
+    TestBed.inject(FeedCoordinator);
+    httpMock = TestBed.inject(HttpTestingController);
+    httpMock
+      .expectOne(postsUrl)
+      .flush([{ id: 2, content: 'newer', author: 'Alice', upvotes: 0, downvotes: 0 }], {
+        headers: { 'X-Next-Cursor': 'c1' },
+      });
+    fixture.detectChanges();
+
+    const button = (): HTMLButtonElement | null =>
+      fixture.nativeElement.querySelector('.load-more-button');
+    expect(button()?.textContent?.trim()).toBe('Load more posts');
+    button()!.click();
+    fixture.detectChanges();
+    expect(button()?.disabled).toBe(true);
+    expect(button()?.textContent?.trim()).toBe('Loading more posts…');
+
+    httpMock
+      .expectOne((request) => request.params.get('cursor') === 'c1')
+      .flush([{ id: 1, content: 'older', author: 'Alice', upvotes: 0, downvotes: 0 }]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('app-post-item').length).toBe(2);
+    expect(button()).toBeNull();
   });
 });

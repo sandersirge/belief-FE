@@ -1,6 +1,7 @@
 // AI assistance: first version generated with Claude (Anthropic), then reviewed, run and tested
 // by the developer; later changes by the team, those by Ralf Andreas Vendel made with GitHub
-// Copilot (auto mode, GPT-6) assisting. See README.md#ai-usage.
+// Copilot (auto mode, GPT-6) assisting; paging added by Sander Sirge with Claude Code (Claude
+// Opus 5.5, Dec 2026). See README.md#ai-usage.
 //
 import { Injectable, computed, signal } from '@angular/core';
 import type { Post } from '../domain/post.model';
@@ -24,6 +25,9 @@ export class FeedStore {
   private eventRevision = 0;
   private readonly postRevisions = new Map<number, number>();
   private snapshotEvents: PostRealtimeEvent[] | null = null;
+  private readonly cursor = signal<string | null>(null);
+  private readonly moreLoading = signal(false);
+  private moreEvents: PostRealtimeEvent[] | null = null;
   /** Visible authorized posts. */
   readonly posts = this.items.asReadonly();
   /** Snapshot or creation activity. */
@@ -36,6 +40,12 @@ export class FeedStore {
   readonly lastCreatedId = this.createdId.asReadonly();
   /** Busy vote/privacy targets. */
   readonly pendingPostIds = this.pendingIds.asReadonly();
+  /** Where the next, older page starts; null when every older post is loaded. */
+  readonly nextCursor = this.cursor.asReadonly();
+  /** Whether older posts remain to be loaded. */
+  readonly hasMore = computed(() => this.cursor() !== null);
+  /** Whether an older page is being loaded. */
+  readonly loadingMore = this.moreLoading.asReadonly();
 
   /** Capture ordering before starting transport work. */
   capture(id?: number): FeedRequestToken {
@@ -61,6 +71,8 @@ export class FeedStore {
     this.createdId.set(null);
     this.snapshotLoading.set(false);
     this.snapshotEvents = null;
+    this.cursor.set(null);
+    this.abandonMore();
     this.postRevisions.clear();
     this.failure.set(null);
   }
@@ -69,16 +81,23 @@ export class FeedStore {
   beginSnapshot(): FeedRequestToken {
     this.generation += 1;
     this.snapshotEvents = [];
+    // A new first page replaces the loaded pages, so a pending older page would not fit after it.
+    this.abandonMore();
     this.snapshotLoading.set(true);
     this.dismissError();
     return this.capture();
   }
 
   /** Apply the latest snapshot with all intervening events replayed in arrival order. */
-  completeSnapshot(token: FeedRequestToken, posts: PostDto[]): void {
+  completeSnapshot(
+    token: FeedRequestToken,
+    posts: PostDto[],
+    nextCursor: string | null = null,
+  ): void {
     if (!this.isCurrent(token) || token.generation !== this.generation) return;
     const snapshot = posts.map(toPost).filter((post) => !post.isPrivate || post.isOwner);
-    this.items.set((this.snapshotEvents ?? []).reduce(reconcilePostEvent, snapshot));
+    this.items.set(replay(snapshot, this.snapshotEvents, nextCursor !== null));
+    this.cursor.set(nextCursor);
     this.snapshotEvents = null;
     this.appliedGeneration = token.generation;
     this.snapshotLoading.set(false);
@@ -97,7 +116,41 @@ export class FeedStore {
     const id = event.type === 'post.removed' ? event.post_id : event.post.id;
     this.postRevisions.set(id, ++this.eventRevision);
     this.snapshotEvents?.push(event);
-    this.items.update((posts) => reconcilePostEvent(posts, event));
+    this.moreEvents?.push(event);
+    this.items.update((posts) => reconcilePostEvent(posts, event, this.cursor() !== null));
+  }
+
+  /** Start loading the next older page; null when there is none or a snapshot is in flight. */
+  beginLoadMore(): { token: FeedRequestToken; cursor: string } | null {
+    const cursor = this.cursor();
+    if (cursor === null || this.moreLoading() || this.snapshotEvents !== null) return null;
+    this.moreEvents = [];
+    this.moreLoading.set(true);
+    this.dismissError();
+    return { token: this.capture(), cursor };
+  }
+
+  /** Append an older page under the loaded posts, then replay the events that arrived meanwhile. */
+  completeLoadMore(token: FeedRequestToken, posts: PostDto[], nextCursor: string | null): void {
+    if (!this.isCurrent(token) || token.generation !== this.generation || !this.moreLoading()) {
+      return;
+    }
+    const loaded = new Set(this.items().map((post) => post.id));
+    const page = posts
+      .map(toPost)
+      .filter((post) => (!post.isPrivate || post.isOwner) && !loaded.has(post.id));
+    this.items.set(replay([...this.items(), ...page], this.moreEvents, nextCursor !== null));
+    this.cursor.set(nextCursor);
+    this.abandonMore();
+  }
+
+  /** Release a failed older-page request that has not been superseded. */
+  failLoadMore(token: FeedRequestToken): void {
+    if (!this.isCurrent(token) || token.generation !== this.generation || !this.moreLoading()) {
+      return;
+    }
+    this.abandonMore();
+    this.fail('Could not load more posts. Please try again.');
   }
 
   /** Begin a creation without disturbing the current feed or draft. */
@@ -159,6 +212,11 @@ export class FeedStore {
     this.failure.set(null);
   }
 
+  private abandonMore(): void {
+    this.moreEvents = null;
+    this.moreLoading.set(false);
+  }
+
   private fail(message: string): void {
     this.failure.set(message);
   }
@@ -171,4 +229,9 @@ export class FeedStore {
       return next;
     });
   }
+}
+
+/** Re-apply journaled events in arrival order onto freshly loaded posts. */
+function replay(posts: Post[], events: PostRealtimeEvent[] | null, hasOlder: boolean): Post[] {
+  return (events ?? []).reduce((feed, event) => reconcilePostEvent(feed, event, hasOlder), posts);
 }
