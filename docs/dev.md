@@ -10,7 +10,7 @@
   - [Running alongside the backend](#running-alongside-the-backend)
     - [Local credentialed CORS checklist](#local-credentialed-cors-checklist)
     - [Production proxy and HTTPS checklist](#production-proxy-and-https-checklist)
-- [Tooling status](#tooling-status)
+- [Tool versions](#tool-versions)
 - [Browse the API documentation](#browse-the-api-documentation)
 - [Run tests](#run-tests)
 - [Run code coverage](#run-code-coverage)
@@ -157,12 +157,8 @@ and [deployment checklist](https://gitlab.cs.ut.ee/devops/teams/belief/belief-do
 Protocol caveats, including missing-Origin handling and no CSRF-token protocol, are in
 [contract limitations](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/api-contract.md#deployment-requirements-and-remaining-limitations).
 
-The production build disables Angular's critical-CSS inlining so the generated `index.html` does
-not need inline `<script>` or `<style>` permission. Angular still inserts component styles into
-runtime `<style>` elements, so the CSP needs `style-src 'self' 'unsafe-inline'`. Inline
-styles cannot execute code; keep `script-src` strict and do not add `'unsafe-inline'` or
-`'unsafe-eval'` to it. The policy is enforced by the BE Nginx templates; get
-infrastructure approval before changing it, and keep inlineCritical disabled.
+The Content-Security-Policy rules (keep `inlineCritical` off, never loosen `script-src`) are in
+[Containers and Kubernetes](#containers-and-kubernetes), under **Security headers**.
 
 To build the production bundle into `dist/`:
 
@@ -176,22 +172,7 @@ To rebuild continuously in development mode without serving:
 npm run watch
 ```
 
-## Tooling status
-
-The following tooling is currently present and usable in local development:
-
-| Tool                | Status                                                                             | Local usage                                                                          |
-| ------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Angular CLI         | Pinned in `../package.json`                                                        | `npm start`, `npm run build`, `npx ng generate component <name> --type component`    |
-| Vitest              | Runner for `@angular/build:unit-test`; config in `../angular.json`                 | `npm test`, `npm run test:ci`                                                        |
-| Istanbul coverage   | `@vitest/coverage-istanbul`; thresholds in `../angular.json`                       | `npm run test:coverage`                                                              |
-| Playwright          | Pinned in `../package.json`; config in `../playwright.config.ts`                   | `npm run e2e`, `npm run e2e:ui`, `npm run smoke`                                     |
-| ESLint              | Config in `../eslint.config.mjs` (`angular-eslint` TS + template rules)            | `npm run lint`, `npm run lint:fix`                                                   |
-| Prettier            | Config in `../.prettierrc`, ignores in `../.prettierignore`                        | `npm run format`, `npm run format:check`                                             |
-| TypeScript compiler | Configs in `../tsconfig.app.json`, `../tsconfig.spec.json`, `../tsconfig.e2e.json` | `npm run typecheck`                                                                  |
-| Husky + lint-staged | Hook in `../.husky/pre-commit`, config in `../package.json`                        | Runs automatically on `git commit`; `npx lint-staged` to run manually                |
-| Compodoc 2          | Config in `../tsconfig.doc.json`; output in `../documentation/` (git-ignored)      | `npm run docs`, `npm run docs:serve`                                                 |
-| GitLab CI/CD        | Configured in `../.gitlab-ci.yml`                                                  | CI runs build, lint/format, type-check, unit tests with coverage, and Playwright e2e |
+## Tool versions
 
 Dependency declarations are in `../package.json`, and exact versions are in `../package-lock.json`.
 Renovate keeps changing those, so the docs do not repeat them.
@@ -472,45 +453,25 @@ on other branches with `main`; a manual "Run pipeline" always runs in full. A Ma
 (`src/`, `helm/`, `e2e/`, ...) still counts as code, and a docs-only `main` pipeline has no rollback buttons.
 Run the same check locally with `npx prettier@3.10.1 --check "**/*.md"` and `npx markdownlint-cli2@0.24.2`.
 
-`../.gitlab-ci.yml` runs on a GitLab runner. Node jobs share the `.node` template, which runs `npm ci`.
-Jobs that run only on protected `main` use the `.on-main` template:
+Node jobs share the `.node` template, which runs `npm ci`; jobs that run only on protected `main` use
+`.on-main`. What the jobs run:
 
-- `build` — production Angular build, checking that it produces `dist/FE/browser/index.html`
-- `static-analysis` — `lint` runs `npm run lint`, `npm run format:check`, then `npm run docs:coverage`
-  (the 90% TSDoc documentation-coverage gate); `type-check` runs `npm run typecheck`; `docs-lint` checks
-  every Markdown file; `validate-helm`,
-  see [Containers and Kubernetes](#containers-and-kubernetes)
-- `test` — `unit-tests` runs `npm run test:coverage` (the 90% gate applies here), publishes the
-  `coverage/` directory as an artifact, and feeds the Cobertura report to GitLab for coverage
-  annotations; `sast` and `secret_detection` run GitLab's built-in SAST and secret-scanning
-  analyzers; `secrets-scan` runs gitleaks as a blocking check (see
-  [Secrets detection](#secrets-detection)); `e2e-tests` runs Playwright in Microsoft's official
-  image (which ships the browser binaries) and uploads
-  `playwright-report/` and `test-results/` as artifacts for one week. This run includes the
-  `@smoke`-tagged specs, since they are part of the same suite.
-- `docker` — `build-image` (image `quay.io/buildah/stable`, with `BUILDAH_ISOLATION=chroot` and
-  `STORAGE_DRIVER=vfs`) builds the `Dockerfile` and pushes it to this project's container
-  registry, tagged with `CI_COMMIT_SHORT_SHA`. It runs automatically on a protected `main`
-  pipeline and is a manual button on other branches; see
-  [Containers and Kubernetes](#containers-and-kubernetes).
+| Job                                        | Runs                                                                                                                                                           |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build`                                    | The production build, checking that `dist/FE/browser/index.html` exists                                                                                        |
+| `lint`                                     | `npm run lint`, `npm run format:check` and `npm run docs:coverage` (90 % TSDoc coverage)                                                                       |
+| `type-check`                               | `npm run typecheck`                                                                                                                                            |
+| `unit-tests`                               | `npm run test:coverage` (90 % gate); the Cobertura report feeds GitLab and the README badge (green from 50 %)                                                  |
+| `e2e-tests`                                | Playwright, `@smoke` specs included, in Microsoft's image; reports kept a week. Bump its image tag in `../.gitlab-ci.yml` with every `@playwright/test` update |
+| `sast`, `secret_detection`, `secrets-scan` | GitLab's analyzers and gitleaks (see [Secrets detection](#secrets-detection))                                                                                  |
+| `validate-helm`                            | Lints and renders the chart for staging and production, then kubeconform and Pluto (see [Containers and Kubernetes](#containers-and-kubernetes))               |
+| `docs-lint`                                | Prettier and markdownlint over every Markdown file                                                                                                             |
+| `build-image`                              | Buildah builds and pushes the image tagged with the short SHA (see [Containers and Kubernetes](#containers-and-kubernetes))                                    |
+| `smoke-staging`, `smoke-production`        | `npm run smoke` against the staging or production address: `/api/health`, posts loading, console errors and uploaded images, read-only                         |
 
-The `staging` stage's `deploy-staging` deploys the chart (see
-[Containers and Kubernetes](#containers-and-kubernetes)); `smoke-staging` then runs
-`E2E_BASE_URL=https://belief.kubernetes.devops.cs.ut.ee npm run smoke`. In the `production` stage,
-`smoke-production` runs the same suite against `https://belief-prod.kubernetes.devops.cs.ut.ee` after the manual
-`deploy-production`.
-Local smoke runs mock the startup posts request. Deployed runs do not mock API requests and
-check `/api/health`, posts loading, console errors, and same-origin uploaded images when present.
-These checks are read-only and never create posts or votes.
-
-Every one of these commands can be run locally as documented above.
-
-The README's coverage badge comes from the `unit-tests` job's result on `main`. Its `min_good`,
-`min_acceptable` and `min_medium` parameters are all 50, so it is green at 50% or more and red below.
-
-When upgrading the `@playwright/test` dependency, bump the `mcr.microsoft.com/playwright:v<version>-noble`
-image tag in `../.gitlab-ci.yml` to the matching version — Playwright requires the client and the
-browser image to agree.
+The deploy and rollback jobs (`deploy-staging`, `deploy-production`, `restore-staging`,
+`rollback-staging`, `rollback-production`) are described in
+[Containers and Kubernetes](#containers-and-kubernetes).
 
 ### Secrets detection
 
@@ -562,9 +523,15 @@ browsers revalidate them and a new deploy shows at once. Build files with a cont
 are `public, max-age=31536000, immutable`. Responses from the backend get no added cache header.
 
 **Security headers.** `nginx/belief.conf` sets `Content-Security-Policy`, `X-Content-Type-Options`,
-`X-Frame-Options` and `Referrer-Policy`. `script-src` stays `'self'`, with no inline or `eval` script.
-Angular inserts component styles at runtime, so `style-src` allows `'unsafe-inline'`, and the production
-build disables critical-CSS inlining so `index.html` needs no inline code. To try a stricter policy,
+`X-Frame-Options` and `Referrer-Policy`. Two rules keep the XSS protection intact:
+
+- **Never add `'unsafe-inline'` or `'unsafe-eval'` to `script-src`**; it stays `'self'`. Angular only
+  needs `'unsafe-inline'` in `style-src`, because it inserts component styles at runtime, and inline
+  styles cannot run code.
+- **Keep critical-CSS inlining off** (`inlineCritical: false` in `angular.json`): with it on, the
+  production `index.html` would need inline code that the policy blocks.
+
+Get the team's approval before changing the policy. To try a stricter policy,
 temporarily rename the header to `Content-Security-Policy-Report-Only`, deploy it and check the browser
 console through sign-in, posting, voting and live updates. There is no report collector.
 
@@ -579,9 +546,8 @@ names one exact build. The deploy jobs pass the same tag to Helm with `--set ima
 production never rebuilds the image.
 
 **Helm chart.** `helm/belief-fe/` packages the Deployment, Service and Ingress for both environments.
-Shared settings live in `values.yaml`; `values-staging.yaml` sets `ns-belief-staging` and
-`belief.kubernetes.devops.cs.ut.ee`, while `values-prod.yaml` sets `ns-belief-prod`, two replicas and
-`belief-prod.kubernetes.devops.cs.ut.ee`. `validate-helm` (`static-analysis` stage, `../scripts/validate-helm.sh`) lints and renders both configurations on every push,
+Shared settings live in `values.yaml`; `values-staging.yaml` and `values-prod.yaml` set the namespace,
+the hostname and two replicas. `validate-helm` (`static-analysis` stage, `../scripts/validate-helm.sh`) lints and renders both configurations on every push,
 then checks them with kubeconform and scans deprecated APIs with Pluto. It has no build or cluster dependency. Helm, kubeconform and
 Pluto are pinned and checked against their SHA-256 by `../scripts/install-deploy-tools.sh` (the same script and versions as BE).
 
@@ -592,23 +558,16 @@ production `KUBECONFIG`; the chart never receives secrets as Helm values. The pr
 first, because frontend Nginx resolves `belief-be:8000` during startup and `/api` traffic has no separate
 frontend-side backend address.
 
-**Automatic rollback.** Existing Helm releases deploy with `--rollback-on-failure --wait --timeout 5m`.
-On the first staging or production install, that flag is omitted so a failed install cannot uninstall existing
-resources during initial ownership transfer. Deployments use `--take-ownership --force-conflicts`. A timeout or
-readiness failure leaves the pipeline job failed and returns an existing release to its previous revision.
-If `smoke-staging` fails after a successful rollout, `restore-staging` returns staging to the previous
-revision. The manual `rollback-staging` and `rollback-production` jobs run `helm rollback belief-fe 0` for an
-explicit operator rollback.
+**Rollback.** Existing releases deploy with `--rollback-on-failure --wait --timeout 5m`, so a release
+that does not get ready returns to its previous revision and the job fails; the first install into a
+namespace omits the flag so a failure cannot uninstall the adopted objects (`--take-ownership
+--force-conflicts`). If `smoke-staging` fails after a good rollout, `restore-staging` goes back one
+revision. The manual `rollback-staging` and `rollback-production` jobs run `helm rollback belief-fe 0`.
+A rollback does not undo database changes.
 
 **Probes.** Nginx answers `/healthz` itself with `200 ok`, without the disk or the backend, and both the
 liveness and readiness probes use it. The backend's and database's probes are in the BE repo's
 [Containers and Kubernetes](https://gitlab.cs.ut.ee/devops/teams/belief/BE/-/blob/main/docs/dev.md#containers-and-kubernetes).
-
-**Going back to an earlier version.** Helm stores each successful revision as release history. If the
-staging or production upgrade fails readiness or its wait timeout, `--rollback-on-failure` restores the
-preceding revision and the job remains failed. A later application problem can use the manual
-`rollback-staging` or `rollback-production` job. Helm rollback does not undo database migrations or external data changes;
-application deployments and schema migrations therefore need separate operational approval.
 
 **Pulling from the private registry.** Pods authenticate with a read-only deploy token: Settings →
 Repository → Deploy tokens, with the `read_registry` scope. Store it in a Kubernetes secret, referenced
@@ -619,9 +578,6 @@ kubectl create secret docker-registry belief-gitlab-fe -n ns-belief-staging \
   --docker-server=registry.gitlab.cs.ut.ee \
   --docker-username='<deploy token username>' --docker-password='<deploy token>'
 ```
-
-**Manifests.** Kubernetes resources are maintained only in `helm/belief-fe/templates/`. Deploy through the
-Helm pipeline; apply the backend first (BE repo), because Nginx exits at startup until `belief-be` resolves.
 
 ## Dependency updates
 
