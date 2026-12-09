@@ -161,19 +161,17 @@ Vitest, Playwright, ESLint/angular-eslint, Prettier and TypeScript cover local q
 Husky/lint-staged checks staged files, and Compodoc generates TSDoc reference documentation.
 GitLab runs SAST and secret detection, and a blocking gitleaks `secrets-scan` job fails the pipeline
 on any secret (not a configured dependency-scanning job); husky also runs gitleaks before each commit.
-See [dev.md](docs/dev.md#tooling-status) for the tooling inventory and commands, and
+See [dev.md](docs/dev.md) for the commands and
 [conventions.md](docs/conventions.md#testing-and-quality-gates) for required gates.
 
 ## CI/CD
 
-- Pipeline is defined in `.gitlab-ci.yml`.
-- Stages are `build`, `static-analysis`, `test`, `docker`, `log-check`, `staging`, `production`, `release` and `post-log-check`, the same as the BE pipeline.
-- Regular jobs build/check/test the FE; `validate-helm` (in `static-analysis`) renders and lints the staging and production chart independently of image builds, with checksum-verified tools from `scripts/install-deploy-tools.sh`.
-- A docs-only push (only Markdown changed) runs just `docs-lint` (Prettier and markdownlint); see [dev.md](docs/dev.md#gitlab-cicd).
-  On protected `main`, the `staging` stage deploys automatically after the checks and the image build (`deploy-staging`), followed by the read-only smoke suite (`smoke-staging`); if it fails, `restore-staging` rolls staging back. In the `production` stage, `deploy-production` is manual and requires both staging jobs to succeed, followed by `smoke-production`. `rollback-staging` and `rollback-production` are manual buttons in every `main` pipeline except docs-only ones.
-  Helm chart changes trigger the main release pipeline.
-- See [dev.md](docs/dev.md#gitlab-cicd) for actual jobs, artifacts and badge interpretation,
-  and [Containers and Kubernetes](docs/dev.md#containers-and-kubernetes) for the deployment.
+Every push builds, lints, type-checks and tests the FE (unit and Playwright), scans for secrets and
+validates the Helm chart; a push that changes only Markdown runs `docs-lint` alone. Pipelines on
+protected `main` deploy to staging automatically and to production with a manual button, each followed
+by the read-only smoke suite, with manual rollback buttons. The stages and jobs, shared with the BE
+pipeline, are in [dev.md](docs/dev.md#gitlab-cicd); the deployment is in
+[Containers and Kubernetes](docs/dev.md#containers-and-kubernetes).
 
 ## Development Workflow
 

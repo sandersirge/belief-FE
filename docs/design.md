@@ -8,7 +8,6 @@
 - [Folder structure](#folder-structure)
 - [Routing and lazy loading](#routing-and-lazy-loading)
 - [Testing strategy](#testing-strategy)
-- [Contribution conventions](conventions.md)
 - [API endpoints](#api-endpoints)
   - [Endpoints served by this repository](#endpoints-served-by-this-repository)
   - [Endpoints this frontend consumes](#endpoints-this-frontend-consumes)
@@ -230,16 +229,6 @@ The test approach, coverage thresholds and other required quality gates are gove
 [conventions.md](conventions.md#testing-and-quality-gates). Commands, CI stages and troubleshooting
 are in [dev.md](dev.md).
 
-## Contribution conventions
-
-See [conventions.md](conventions.md) for the canonical architecture, TypeScript/Angular, naming,
-documentation, testing and quality-gate rules. Runnable commands and the day-to-day workflow are in
-[dev.md](dev.md).
-
-## Accessibility
-
-See [conventions.md](conventions.md#accessibility) for the canonical accessibility requirements.
-
 ## API endpoints
 
 The [shared API contract](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/api-contract.md#api-endpoints)
@@ -260,17 +249,12 @@ and paths are in the shared endpoint table linked above.
 `PostsDataAccessService` includes session credentials and submits image creation as `FormData`.
 Frontend mapping deliberately differs from the wire representation:
 
-- **Id type.** `Post.id` is the backend's integer id (previously a client-generated
-  `crypto.randomUUID()` string, used before the backend was wired up).
-- **`createdAt`.** Removed. Ordering is entirely server-side (`list_posts` returns newest first);
-  the frontend no longer tracks or relies on a client-side timestamp.
+- **Id and order.** `Post.id` is the backend's integer id; there is no client-side timestamp. The
+  backend orders posts highest id first and sends one page at a time (see **Paging** below).
 - **Viewer fields.** `user_vote`, `is_private`, `is_anonymous` and `is_owner` map to camelCase
   application fields. The FE renders viewer permissions but does not authorize visibility.
-- **`image_url` → `imageUrl`.** The backend returns `image_url` (snake_case, matching Python's
-  default JSON serialization); the frontend maps this to `imageUrl` (camelCase, matching this
-  project's TypeScript convention) explicitly in the pure `toPost()` helper. `PostDto` (in
-  `data-access/post.dto.ts`) intentionally keeps the backend's `image_url` spelling, since it
-  describes the wire format as sent, not the frontend's internal `Post` shape.
+- **`image_url` → `imageUrl`.** `PostDto` (`data-access/post.dto.ts`) keeps the wire's snake_case;
+  the pure `toPost()` helper maps it to the camelCase `Post`.
 
 **Paging.** `GET /posts` returns one page, newest (highest id) first (backend
 [`GET /posts`](https://gitlab.cs.ut.ee/devops/teams/belief/BE/-/blob/main/docs/design.md#get-posts)).
@@ -283,8 +267,7 @@ the feed then simply shows no "load more" button.
 ## Authentication and realtime contract
 
 The [shared contract](https://gitlab.cs.ut.ee/devops/teams/belief/belief-docs/-/blob/main/docs/api-contract.md)
-owns protocol details, verification provenance and deployment limitations. The following
-subsections retain their inbound anchors and describe FE implementation responsibilities.
+owns protocol details and deployment limitations; these subsections describe the FE's part.
 
 ### Session and authentication
 
@@ -572,7 +555,7 @@ highlight together when neither is present).
 
 Angular 22 and TypeScript 6 underpin the standalone/signal architecture. Dependency declarations
 are in `../package.json`, with exact resolved versions in `../package-lock.json`.
-The tooling inventory and runtime prerequisites live in [dev.md](dev.md#tooling-status).
+The tooling inventory and runtime prerequisites live in [dev.md](dev.md).
 
 ## Future extension points
 
@@ -582,9 +565,6 @@ Potential follow-up work includes:
   sorted into `domain/state/data-access/ui/` and lazily loaded
 - centralized HTTP error handling, layered on the `provideHttpClient()` already in place
 - route guards for any future authenticated-only pages
-- moving uploaded post images off the backend's local disk storage before a real multi-instance
-  deployment (see [BE extension points](https://gitlab.cs.ut.ee/devops/teams/belief/BE/-/blob/main/docs/design.md#future-extension-points)) — no frontend change is
-  expected for this, since `imageUrl` is already an opaque URL the frontend just renders
 - growing the existing navbar and notification building blocks into a fuller shared UI library
 
 ## AI-assisted work
