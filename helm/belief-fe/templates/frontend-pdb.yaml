@@ -1,4 +1,4 @@
-# AI assistance: written for H5 with GitHub Copilot (auto mode, GPT-6); reviewed and tested by the developer.
+# AI assistance: written with GitHub Copilot (auto mode, GPT-6); reviewed and tested by the developer.
 {{- if gt (int .Values.frontend.replicaCount) 1 }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget

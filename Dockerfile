@@ -1,4 +1,4 @@
-# AI assistance: originally written by Sander Sirge with Claude Code (Anthropic, Nov 2026); H5 Nginx
+# AI assistance: originally written by Sander Sirge with Claude Code (Anthropic, Nov 2026); Nginx
 # config update assisted by GitHub Copilot (auto mode, GPT-6, Dec 2026). Reviewed and tested by the developer.
 #
 # BELIEF frontend image: builds the Angular app, then serves it with non-root Nginx,
