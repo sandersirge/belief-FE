@@ -130,8 +130,13 @@ test.describe('account modal and shared notifications', () => {
     await expect(dialog).toBeVisible();
     await expect(page.getByRole('button', { name: 'Close account dialog' })).toBeFocused();
     const button = await account.boundingBox();
+    // The dialog sits 8 px below the button but opens with translateY(-0.5rem), so in the animation's
+    // first frame its top edge touches the button. Wait for the animation to finish, then check the gap.
+    await dialog.evaluate((element) =>
+      Promise.all(element.getAnimations().map((animation) => animation.finished)),
+    );
     const bounds = await dialog.boundingBox();
-    expect(bounds!.y).toBeGreaterThan(button!.y + button!.height);
+    expect(bounds!.y - (button!.y + button!.height)).toBeCloseTo(8, 0);
     for (const direction of ['Tab', 'Shift+Tab']) {
       for (let index = 0; index < 14; index += 1) {
         await page.keyboard.press(direction);
