@@ -1,4 +1,10 @@
 # AI assistance: written with GitHub Copilot (auto mode, GPT-6); reviewed and tested by the developer.
+# unhealthyPodEvictionPolicy added by Sander Sirge with Claude Code (Dec 2026).
+{{- /*
+unhealthyPodEvictionPolicy AlwaysAllow: a pod that is running but not Ready can always be evicted, so an
+unready pod (a crash loop or a failing readiness probe) never blocks a node drain; evicting it costs no
+traffic. A Pending pod can be evicted under either policy. The backend's budget does the same.
+*/ -}}
 {{- if gt (int .Values.frontend.replicaCount) 1 }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget
@@ -8,6 +14,7 @@ metadata:
     app: {{ .Release.Name }}
 spec:
   minAvailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       app: {{ .Release.Name }}
