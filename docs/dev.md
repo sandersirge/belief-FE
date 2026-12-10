@@ -523,6 +523,15 @@ certificate in the `belief-fe-tls` Secret.
 browsers revalidate them and a new deploy shows at once. Build files with a content hash in their name
 are `public, max-age=31536000, immutable`. Responses from the backend get no added cache header.
 
+**Proxy timeouts.** Nginx waits 2 s to connect to a backend pod (`/api/`, `/uploads/` and the WebSocket)
+and, for `/api/` and `/uploads/`, 10 s between two reads of its answer, instead of its 60 s defaults; the
+WebSocket keeps `proxy_read_timeout 1h`. The backend's own database limits end in a 503 before that: no
+database work starts after 5 s of a request, and the last call is cut off by the statement timeout (2 s)
+or the TCP timeout on a dead server (3 s), so about 8 s at worst (**P**; pool 2 s, connect 3 s, lock 1 s
+and the rest in BE `docs/design.md`). The 10 s therefore only cut off a hung backend pod, with a 504; an
+unreachable pod gives a 502 after 2 s. A 504 is counted where users see it, in the edge SLI from Traefik,
+while the backend records the same request under its own status when it finally answers.
+
 **Security headers.** `nginx/belief.conf` sets `Content-Security-Policy`, `X-Content-Type-Options`,
 `X-Frame-Options` and `Referrer-Policy`. Two rules keep the XSS protection intact:
 
