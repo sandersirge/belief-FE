@@ -393,6 +393,9 @@ restore-staging:
   needs:
     - job: smoke-staging
       artifacts: false
+  environment:
+    name: staging
+    action: access
   when: on_failure
   script:
     - ': "${KUBECONFIG:?Set KUBECONFIG as a protected GitLab staging File variable}"'

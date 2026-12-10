@@ -22,10 +22,13 @@ spec:
         app: {{ .Release.Name }}
     spec:
       terminationGracePeriodSeconds: {{ .Values.frontend.terminationGracePeriodSeconds }}
+      # Replicas on different nodes, as a rule (DoNotSchedule): a pod that cannot be placed stays Pending
+      # and a stalled rollout is rolled back. Tainted nodes our pods cannot use do not count (Honor).
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: ScheduleAnyway
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
           labelSelector:
             matchLabels:
               app: {{ .Release.Name }}
