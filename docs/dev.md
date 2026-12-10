@@ -477,8 +477,9 @@ The deploy and rollback jobs (`deploy-staging`, `deploy-production`, `restore-st
 
 Secrets never live in the repository or in job output:
 
-- **Storage.** `KUBECONFIG` is a protected GitLab File variable (Settings → CI/CD → Variables), so
-  only protected `main` pipelines receive it. No job runs `set -x` or prints the environment.
+- **Storage.** `KUBECONFIG` is a protected GitLab File variable (Settings → CI/CD → Variables), scoped
+  to the `staging` and `production` environments, so only the deploy, restore and rollback jobs of
+  protected `main` pipelines receive it. No job runs `set -x` or prints the environment.
 - **Before a commit.** The husky hook runs gitleaks on the staged changes (see
   [Run pre-commit checks](#run-pre-commit-checks)).
 - **In the pipeline.** `secrets-scan` (test stage, gitleaks image,
