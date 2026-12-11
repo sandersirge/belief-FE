@@ -22,6 +22,7 @@
 - [Run pre-commit checks](#run-pre-commit-checks)
 - [GitLab CI/CD](#gitlab-cicd)
   - [Secrets detection](#secrets-detection)
+  - [Image scanning and SBOM](#image-scanning-and-sbom)
 - [Containers and Kubernetes](#containers-and-kubernetes)
 - [Dependency updates](#dependency-updates)
 - [Development workflow](#development-workflow)
@@ -416,7 +417,8 @@ flowchart TB
         secretsscan["secrets-scan"]
     end
     subgraph s4["docker"]
-        image["build-image<br/>manual on other branches"]
+        direction TB
+        image["build-image<br/>manual on other branches"] --> scan["scan-image<br/>Trivy, SBOM"]
     end
     subgraph s5["log-check"]
         logscan["log-scan"]
@@ -456,18 +458,19 @@ Run the same check locally with `npx prettier@3.10.1 --check "**/*.md"` and `npx
 Node jobs share the `.node` template, which runs `npm ci`; jobs that run only on protected `main` use
 `.on-main`. What the jobs run:
 
-| Job                                        | Runs                                                                                                                                                           |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `build`                                    | The production build, checking that `dist/FE/browser/index.html` exists                                                                                        |
-| `lint`                                     | `npm run lint`, `npm run format:check` and `npm run docs:coverage` (90 % TSDoc coverage)                                                                       |
-| `type-check`                               | `npm run typecheck`                                                                                                                                            |
-| `unit-tests`                               | `npm run test:coverage` (90 % gate); the Cobertura report feeds GitLab and the README badge (green from 50 %)                                                  |
-| `e2e-tests`                                | Playwright, `@smoke` specs included, in Microsoft's image; reports kept a week. Bump its image tag in `../.gitlab-ci.yml` with every `@playwright/test` update |
-| `sast`, `secret_detection`, `secrets-scan` | GitLab's analyzers and gitleaks (see [Secrets detection](#secrets-detection))                                                                                  |
-| `validate-helm`                            | Lints and renders the chart for staging and production, then kubeconform and Pluto (see [Containers and Kubernetes](#containers-and-kubernetes))               |
-| `docs-lint`                                | Prettier and markdownlint over every Markdown file                                                                                                             |
-| `build-image`                              | Buildah builds and pushes the image tagged with the short SHA (see [Containers and Kubernetes](#containers-and-kubernetes))                                    |
-| `smoke-staging`, `smoke-production`        | `npm run smoke` against the staging or production address: `/api/health`, posts loading, console errors and uploaded images, read-only                         |
+| Job                                        | Runs                                                                                                                                                                                               |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build`                                    | The production build, checking that `dist/FE/browser/index.html` exists                                                                                                                            |
+| `lint`                                     | `npm run lint`, `npm run format:check` and `npm run docs:coverage` (90 % TSDoc coverage)                                                                                                           |
+| `type-check`                               | `npm run typecheck`                                                                                                                                                                                |
+| `unit-tests`                               | `npm run test:coverage` (90 % gate); the Cobertura report feeds GitLab and the README badge (green from 50 %)                                                                                      |
+| `e2e-tests`                                | Playwright, `@smoke` specs included, in Microsoft's image; reports kept a week. Bump its image tag in `../.gitlab-ci.yml` with every `@playwright/test` update                                     |
+| `sast`, `secret_detection`, `secrets-scan` | GitLab's analyzers and gitleaks (see [Secrets detection](#secrets-detection))                                                                                                                      |
+| `validate-helm`                            | Lints and renders the chart for staging and production, then kubeconform and Pluto (see [Containers and Kubernetes](#containers-and-kubernetes))                                                   |
+| `docs-lint`                                | Prettier and markdownlint over every Markdown file                                                                                                                                                 |
+| `build-image`                              | Buildah builds and pushes the image tagged with the short SHA (see [Containers and Kubernetes](#containers-and-kubernetes))                                                                        |
+| `scan-image`                               | Trivy scans the pushed image, keeps a CycloneDX SBOM and a JSON report, and fails on a fixable CRITICAL finding, which blocks the deploy (see [Image scanning and SBOM](#image-scanning-and-sbom)) |
+| `smoke-staging`, `smoke-production`        | `npm run smoke` against the staging or production address: `/api/health`, posts loading, console errors and uploaded images, read-only                                                             |
 
 The deploy and rollback jobs (`deploy-staging`, `deploy-production`, `restore-staging`,
 `rollback-staging`, `rollback-production`) are described in
@@ -501,6 +504,31 @@ A false positive (for example a deliberately fake password in a test) is allowed
 `gitleaks:allow` comment on that line, which both the pre-commit hook and `secrets-scan` respect.
 Use a `.gitleaksignore` fingerprint only for content that cannot carry a comment. A real leak is
 never ignored: rotate the secret first, then remove it.
+
+### Image scanning and SBOM
+
+`scan-image` runs [Trivy](https://trivy.dev) on every image `build-image` pushes, the same job as in the
+BE pipeline; the BE guide's
+[Image scanning and SBOM](https://gitlab.cs.ut.ee/devops/teams/belief/BE/-/blob/main/docs/dev.md#image-scanning-and-sbom)
+explains the tool choice, the SBOM and triage. What differs here:
+
+- **What is in the image.** The final stage is `nginx/nginx-unprivileged:stable-alpine` plus the
+  built static files. The Angular app's npm packages are compiled into the bundle and are not packages in
+  the image, so `sbom.cdx.json` lists the Alpine packages and nginx.
+- **A second SBOM for the npm packages.** `sbom-npm.cdx.json` comes from `package-lock.json` (`trivy fs`,
+  without devDependencies): the packages whose code is in the bundle the browser runs. It is an
+  inventory, so it fails nothing; updates for them come from Renovate (see
+  [Dependency updates](#dependency-updates)).
+- **Fixing a finding** in the image means a newer base image. Renovate pins the `Dockerfile` base image
+  by digest (`pinDigests` in `renovate.json`), so each rebuilt `stable-alpine` image arrives as its own
+  MR, where `scan-image` checks it; merging that MR is the usual fix. A long stretch without such MRs is
+  a sign the image has stopped updating. The first scan found 5 fixable CRITICAL
+  findings because the image had moved to `nginx/nginx-unprivileged` after 1.30.6 and the old
+  `nginxinc/` name was never updated again; the `Dockerfile` now uses the new name.
+- **Accepted findings** go in `.trivyignore`, with a reason, who decided and a review date.
+- **In an incident**, when the scan blocks a fix that has to go out now: add the finding to
+  `.trivyignore` with a review date a few days ahead and the incident's number, deploy, then fix the
+  base image and remove the line. The same as in the BE guide.
 
 ## Containers and Kubernetes
 

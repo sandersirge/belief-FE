@@ -11,7 +11,9 @@ RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build -- --configuration production
 
-FROM docker.io/nginxinc/nginx-unprivileged:stable-alpine
+# nginx/nginx-unprivileged, not the old nginxinc/ name: that one stopped at 1.30.6 (Oct 2026) when the image
+# moved, and kept being pulled without updates.
+FROM docker.io/nginx/nginx-unprivileged:stable-alpine
 COPY nginx/nginx.conf /etc/nginx/nginx.conf
 COPY nginx/belief.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/FE/browser /usr/share/nginx/html

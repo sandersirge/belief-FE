@@ -20,6 +20,11 @@
   },
   "packageRules": [
     {
+      "description": "Pin the Dockerfile base images by digest: every new base image (also one behind an unchanged tag) then arrives as its own MR, where scan-image scans it before it can be deployed.",
+      "matchManagers": ["dockerfile"],
+      "pinDigests": true
+    },
+    {
       "description": "The Playwright CI image must match the @playwright/test version, or e2e jobs fail on a browser mismatch.",
       "matchPackageNames": ["@playwright/test", "mcr.microsoft.com/playwright"],
       "groupName": "Playwright",
