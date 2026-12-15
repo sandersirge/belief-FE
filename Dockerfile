@@ -3,7 +3,7 @@
 #
 # BELIEF frontend image: builds the Angular app, then serves it with non-root Nginx,
 # which also proxies /api and /uploads to the backend (nginx/belief.conf).
-FROM docker.io/library/node:24.23.0 AS build
+FROM docker.io/library/node:24.23.0@sha256:9a870218441ce75f25e49dff2ab2a8eefd47004b77da810b4b51986adf4cffcc AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 # --ignore-scripts skips the Husky Git-hook setup, which has no use in an image.
@@ -13,7 +13,7 @@ RUN npm run build -- --configuration production
 
 # nginx/nginx-unprivileged, not the old nginxinc/ name: that one stopped at 1.30.6 (Oct 2026) when the image
 # moved, and kept being pulled without updates.
-FROM docker.io/nginx/nginx-unprivileged:stable-alpine
+FROM docker.io/nginx/nginx-unprivileged:stable-alpine@sha256:4d4a6da0f8f556d28219a23cf9560936a6c340575989adb5446e56847bf74829
 COPY nginx/nginx.conf /etc/nginx/nginx.conf
 COPY nginx/belief.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/FE/browser /usr/share/nginx/html
