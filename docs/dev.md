@@ -592,10 +592,29 @@ names one exact build. The deploy jobs pass the same tag to Helm with `--set ima
 production never rebuilds the image.
 
 **Helm chart.** `helm/belief-fe/` packages the Deployment, Service and Ingress for both environments.
-Shared settings live in `values.yaml`; `values-staging.yaml` and `values-prod.yaml` set the namespace,
-the hostname and two replicas. `validate-helm` (`static-analysis` stage, `../scripts/validate-helm.sh`) lints and renders both configurations on every push,
+Shared settings live in `values.yaml`; `values-staging.yaml` and `values-prod.yaml` set only the
+hostname and two replicas; the deploy jobs pass the namespace with `--namespace`. With more than
+one replica the chart also adds a PodDisruptionBudget (`minAvailable: 1`), so a node drain keeps one
+frontend pod serving. `validate-helm` (`static-analysis` stage, `../scripts/validate-helm.sh`) lints and renders both configurations on every push,
 then checks them with kubeconform and scans deprecated APIs with Pluto. It has no build or cluster dependency. Helm, kubeconform and
 Pluto are pinned and checked against their SHA-256 by `../scripts/install-deploy-tools.sh` (the same script and versions as BE).
+
+**Graceful shutdown.** When a pod is terminated, Kubernetes first removes it from the Service, and the
+preStop hook (`sleep 5`, `frontend.preStopSleepSeconds`) keeps Nginx running while Traefik stops sending
+it new requests. Then Nginx gets `SIGQUIT`, the stop signal of the `nginx-unprivileged` base image, which
+is a graceful stop: it closes idle connections and finishes in-flight requests, for at most 20 s
+(`worker_shutdown_timeout` in `nginx/nginx.conf`). 5 s plus 20 s fits in the 30 s
+`terminationGracePeriodSeconds`, so a rolling update should drop no requests (**P**; the BE repo's
+[rolling-update check](https://gitlab.cs.ut.ee/devops/teams/belief/BE/-/blob/main/docs/dev.md#containers-and-kubernetes)
+recorded 0 failed of 43 requests to `/` during a frontend restart on 2 December). The course's chaos pod
+kill does not wait for the preStop hook (the kill logs `PreStopHook failed`).
+
+**Requests and limits.** Each frontend pod requests 50m CPU and 32Mi memory, with limits of 200m and
+128Mi (`frontend.resources` in `values.yaml`). Nginx serving static files and proxying `/api` needs
+little CPU and a few MiB of memory, so the requests are small and the limits leave room for spikes
+(**P**; no CPU or memory use under load is measured for the frontend). Two pods and one rollout pod use
+0.6 CPU of limits, which fits the namespace's 4-CPU quota together with the backend's five 300m pods and
+the database: 3.4 of 4 CPU (the arithmetic is in the BE repo's Autoscaling paragraph).
 
 **Deploying from CI.** `deploy-staging` upgrades staging automatically after the image build and waits
 for the rollout. `smoke-staging` then checks the staging hostname. `deploy-production` is
