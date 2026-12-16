@@ -525,6 +525,14 @@ explains the tool choice, the SBOM and triage. What differs here:
   a sign the image has stopped updating. The first scan found 5 fixable CRITICAL
   findings because the image had moved to `nginx/nginx-unprivileged` after 1.30.6 and the old
   `nginxinc/` name was never updated again; the `Dockerfile` now uses the new name.
+- **What it finds now.** On 15 December 2026 (`scan-image` of
+  [pipeline #100057](https://gitlab.cs.ut.ee/devops/teams/belief/FE/-/pipelines/100057), image `92d59fa6`,
+  Alpine 3.24.4): no CRITICAL finding, so nothing blocks. Three HIGH findings are one BusyBox issue,
+  CVE-2026-140044 (information disclosure in BusyBox's HTTP daemon), in `busybox`, `busybox-binsh` and
+  `ssl_client` 1.37.0-r31, and one MEDIUM is `zlib` 1.3.2-r1 (CVE-2026-4738). Both have fixed Alpine
+  packages (1.37.0-r32, 1.4-r0). The image never starts BusyBox's HTTP daemon, nginx serves the files, so the
+  HIGH one is most likely not reachable (**P**). How we handle them: they arrive with the next rebuilt
+  `stable-alpine` base image through Renovate, as above; if no such MR comes, bump the base image by hand.
 - **Accepted findings** go in `.trivyignore`, with a reason, who decided and a review date.
 - **In an incident**, when the scan blocks a fix that has to go out now: add the finding to
   `.trivyignore` with a review date a few days ahead and the incident's number, deploy, then fix the
