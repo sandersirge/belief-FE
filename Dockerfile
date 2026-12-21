@@ -13,7 +13,7 @@ RUN npm run build -- --configuration production
 
 # nginx/nginx-unprivileged, not the old nginxinc/ name: that one stopped at 1.30.6 (Oct 2026) when the image
 # moved, and kept being pulled without updates.
-FROM docker.io/nginx/nginx-unprivileged:stable-alpine@sha256:4d4a6da0f8f556d28219a23cf9560936a6c340575989adb5446e56847bf74829
+FROM docker.io/nginx/nginx-unprivileged:stable-alpine@sha256:b21a4fb0c5ab736b3f6f6f268d1b99880a1e5b3d45bab58791280ec317aaa25d
 COPY nginx/nginx.conf /etc/nginx/nginx.conf
 COPY nginx/belief.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/FE/browser /usr/share/nginx/html
