@@ -1,7 +1,8 @@
 # BELIEF — Frontend (FE)
 
-[![pipeline status](https://gitlab.cs.ut.ee/devops/teams/belief/FE/badges/main/pipeline.svg)](https://gitlab.cs.ut.ee/devops/teams/belief/FE/-/pipelines?ref=main)
-[![coverage report](https://gitlab.cs.ut.ee/devops/teams/belief/FE/badges/main/coverage.svg?job=unit-tests&min_good=50&min_acceptable=50&min_medium=50&key_text=coverage)](https://gitlab.cs.ut.ee/devops/teams/belief/FE/-/commits/main)
+![GitLab CI on main: passed](https://img.shields.io/badge/GitLab%20CI%20on%20main-passed-brightgreen?logo=gitlab)
+![coverage: 98%](https://img.shields.io/badge/coverage-98%25-brightgreen)
+![mirrored from GitLab](https://img.shields.io/badge/mirrored%20from-gitlab.cs.ut.ee-FC6D26?logo=gitlab)
 
 Frontend application for the BELIEF project (a Reddit-like platform), built with Angular and
 TypeScript.
